@@ -317,7 +317,7 @@
 [data-dpr-months] > section:only-child [data-dpr-leads] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-[data-dpr-months] > section:only-child [data-dpr-grid] > div > :is(a, span) {
+[data-dpr-months]:not([data-progress="true"]) > section:only-child [data-dpr-grid] > div > :is(a, span) {
   height: 66px;
 }
 
@@ -355,4 +355,80 @@ main > :is([data-dpr-archive], [data-dpr-period]) {
   padding: 10px 16px;
   color: var(--dc-focus);
   border-bottom: 1px solid var(--dc-line);
+}
+[data-dpr-months][data-progress="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-dpr-months][data-progress="true"] [data-dpr-grid] {
+  gap: 6px;
+}
+[data-dpr-months][data-progress="true"] [data-dpr-grid] > div > :is(a, span) {
+  height: clamp(116px, calc((100dvh - 345px) / 5), 155px);
+  align-items: stretch;
+  padding: 8px 13px;
+  justify-content: flex-start;
+  gap: 2px;
+  border-radius: 8px;
+}
+[data-dpr-grid] a[data-state="review"],
+[data-dpr-calendar] footer [data-state="review"] {
+  --dc-status: #b9a1ff;
+}
+[data-progress="true"] [data-dpr-grid] a::after {
+  display: none;
+}
+[data-progress="true"] [data-dpr-grid] a > span,
+[data-progress="true"] [data-dpr-grid] a > small {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--dc-muted);
+}
+[data-progress="true"] [data-dpr-grid] a > span {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--dc-fg);
+  margin-bottom: 2px;
+}
+[data-progress="true"] [data-dpr-grid] a > span small {
+  color: var(--dc-status);
+  font-weight: 500;
+}
+[data-progress="true"] [data-dpr-grid] b {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--dc-fg);
+}
+.archive-detail,
+.archive-totals {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+.archive-totals b {
+  margin-right: 10px;
+  color: var(--dc-fg);
+  font-size: 16px;
+}
+.archive-detail,
+.archive-note {
+  background: var(--box);
+  padding: 10px 14px;
+  border-radius: 6px;
+  font-size: 14px;
+}
+.archive-note {
+  margin-top: 6px;
+  color: var(--blue);
+}
+.archive-detail {
+  background: var(--dc-soft);
+  gap: 22px;
+}
+.archive-detail time {
+  color: var(--dc-fg);
+}
+.archive-detail strong {
+  color: var(--dc-focus);
 }

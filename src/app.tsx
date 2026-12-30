@@ -46,7 +46,18 @@ export function App() {
   const [lang, setLang] = useRemembered<"zh" | "en">("daily.language", "zh");
   const [rail, setRail] = useRemembered("daily.rail", false);
   const [help, setHelp] = useState(false);
-  const { days, loaded, error } = useIndex();
+  const { days, progress, loaded, error } = useIndex();
+  const selected =
+    progress.find((d) => d.date === date) ??
+    progress.find((d) => d.deep > 0) ??
+    progress.find((d) => d.collected !== null) ??
+    progress[0];
+  const waiting = !days.length && !!selected;
+  const pendingDate = date && progress.some((d) => d.date === date) && !days.some((d) => d.date === date);
+  const showArchive = waiting || (pendingDate && (section === "papers" || section === "articles"));
+  useEffect(() => {
+    if (waiting && !section) navigate("/archive", { replace: true });
+  }, [waiting, section]);
   const current = days.find((d) => d.date === date) ?? days[0];
   const shelves = useShelves();
   const [q] = useParam("q");
@@ -54,8 +65,9 @@ export function App() {
   const searchRef = useRef<HTMLInputElement>(null);
   const en = lang === "en";
   const t = (zh: string, eng: string) => (en ? eng : zh);
-  const active =
-    section === "articles"
+  const active = showArchive
+    ? "archive"
+    : section === "articles"
       ? "papers"
       : section === "month"
         ? "week"
@@ -74,7 +86,8 @@ export function App() {
     return [current];
   }, [current, section, active, days, shelves.saved, shelves.compare]);
   const report = useReports(scope);
-  const day = current?.date ?? "";
+  const day = current?.date ?? selected?.date ?? "";
+  const calendarDate = active === "archive" && selected && (!current || pendingDate || !date) ? selected.date : day;
   const go = (value: string) => {
     const to = days.find((d) => d.date === value);
     const articles =
@@ -121,11 +134,10 @@ export function App() {
     document.documentElement.lang = en ? "en" : "zh-Hant";
     document.title =
       (section === "compare" ? (en ? "Compare papers" : "並排比較") : name[en ? 2 : 1]) +
-      " · " +
-      day +
+      (calendarDate ? " · " + calendarDate : "") +
       " | " +
       (en ? "Paper Daily" : "論文日報");
-  }, [en, name, day, section]);
+  }, [en, name, calendarDate, section]);
   const currentDate = day
     ? new Date(day + "T12:00:00").toLocaleDateString(en ? "en-US" : "zh-TW", { weekday: en ? "short" : "narrow" })
     : "";
@@ -147,7 +159,11 @@ export function App() {
                 : typed;
               const match = days.find((d) => d.date === requested);
               navigate(
-                match ? dayPath(match.date, match.papers === 0) : "/search/" + day + "?q=" + encodeURIComponent(typed),
+                progress.some((d) => d.date === requested) && !match
+                  ? "/archive/" + requested
+                  : match
+                    ? dayPath(match.date, match.papers === 0)
+                    : "/search/" + day + "?q=" + encodeURIComponent(typed),
               );
               searchRef.current?.blur();
             }}
@@ -213,13 +229,15 @@ export function App() {
               key={id}
               aria-current={name[0] === id ? "page" : undefined}
               title={t(zh, eng)}
-              href={"#/" + id + "/" + day}
+              href={"#/" + id + (id === "archive" ? "" : "/" + day)}
             >
               <Icon />
               <span>{t(zh, eng)}</span>
             </a>
           ))}
-          {!rail && current && <Calendar days={days} lang={lang} date={day} />}
+          {!rail && (current || selected) && (
+            <Calendar days={days} progress={progress} lang={lang} date={calendarDate} />
+          )}
           <button
             className="nav-shrink"
             type="button"
@@ -242,7 +260,36 @@ export function App() {
           </button>
         </nav>
         <main>
-          {!current ? (
+          {active === "archive" && (current || selected) ? (
+            <>
+              {waiting && section && section !== "archive" && (
+                <p className="archive-note">
+                  {section === "search"
+                    ? t(
+                        "目前可搜尋日期，論文與文章將於日報發布後開放搜尋。",
+                        "Search by date now. Paper and article search opens after publication.",
+                      )
+                    : section === "week" || section === "month"
+                      ? t(
+                          "每日精選發布後，將再評選週報與月報。",
+                          "Weekly and monthly reports will follow the daily selections.",
+                        )
+                      : section === "saved"
+                        ? t("日報發布後，即可收藏論文或文章。", "You can save papers and articles once published.")
+                        : section === "sources"
+                          ? t(
+                              "各日的收集進度如下，來源明細將隨日報發布。",
+                              "Source details will appear with each daily report.",
+                            )
+                          : t(
+                              "首份日報正在準備中，點選日期查看進度。",
+                              "The first issue is in progress. Select a date for details.",
+                            )}
+                </p>
+              )}
+              <Archive days={days} progress={progress} date={calendarDate} lang={lang} />
+            </>
+          ) : !current ? (
             <div className="box empty">
               {error || (!loaded ? t("讀取中", "Loading") : t("尚無日報", "No daily reports"))}
               <button
@@ -254,8 +301,6 @@ export function App() {
                 {t("重新載入", "Retry")}
               </button>
             </div>
-          ) : active === "archive" ? (
-            <Archive days={days} date={day} lang={lang} />
           ) : active === "week" ? (
             <Period
               days={days}
@@ -334,7 +379,9 @@ export function App() {
                     {t("查看比較", "Compare")} ({shelves.compare.length})
                   </a>
                 )}
-                {current.progress && active === "papers" && <DailyProgress date={day} days={days} lang={lang} />}
+                {current.progress?.calendar === true && active === "papers" && (
+                  <DailyProgress date={day} days={days} lang={lang} />
+                )}
               </div>
               {active === "sources" ? (
                 <>
@@ -356,19 +403,33 @@ export function App() {
           )}
         </main>
         <footer className="row">
-          <CheckCircle2 />
-          {t("收集進度", "Collection")}
-          <Clock />
-          {current?.progress?.frozen_at?.slice(0, 16).replace("T", " ") ?? day}
-          <span>
-            {t("論文 ", "Papers ")}
-            {number(current?.papers ?? 0)} · {t("文章 ", "Articles ")}
-            {number(current?.articles ?? 0)}
-          </span>
-          <a className="push" href={"#/sources/" + day}>
-            {t("來源 ", "Sources ")}
-            {report.stories[0]?.sources?.length ?? "—"}
-          </a>
+          {active === "archive" && selected ? (
+            <>
+              <CalendarRange />{" "}
+              {t("點選日期查看進度或已發布的日報", "Select a date for progress or a published report")}
+              <span className="push">
+                {t("已發布 ", "Published ")}
+                {number(days.length)}
+                {t(" 份日報", " issues")}
+              </span>
+            </>
+          ) : (
+            <>
+              <CheckCircle2 />
+              {t("收集進度", "Collection")}
+              <Clock />
+              {current?.progress?.frozen_at?.slice(0, 16).replace("T", " ") ?? day}
+              <span>
+                {t("論文 ", "Papers ")}
+                {number(current?.papers ?? 0)} · {t("文章 ", "Articles ")}
+                {number(current?.articles ?? 0)}
+              </span>
+              <a className="push" href={"#/sources/" + day}>
+                {t("來源 ", "Sources ")}
+                {report.stories[0]?.sources?.length ?? "—"}
+              </a>
+            </>
+          )}
         </footer>
         {help && (
           <div className="box keyhelp">
@@ -438,7 +499,7 @@ function Sources({ current, sources, en }: { current: Day; sources: Source[]; en
       )}
       <h2 className="row">
         {current.date}
-        {current.progress?.calendar === true && (
+        {current.progress?.calendar === true && location.hostname !== "paper.dennysora.me" && (
           <a href="./collection/" className="rim push">
             {en ? "Collection" : "收集進度"}
           </a>

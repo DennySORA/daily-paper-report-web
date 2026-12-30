@@ -132,10 +132,35 @@ function validIndex(days: unknown): days is Day[] {
     )
   );
 }
+export interface Progress {
+  date: string;
+  collected: number | null;
+  initial: number;
+  deep: number;
+  articles: number;
+  frozen: boolean;
+}
+
+function validProgress(rows: unknown): rows is Progress[] {
+  return (
+    Array.isArray(rows) &&
+    rows.every(
+      (d: Progress) =>
+        /^\d{4}-\d{2}-\d{2}$/u.test(d.date) &&
+        typeof d.frozen === "boolean" &&
+        [d.collected === null ? 0 : d.collected, d.initial, d.deep, d.articles].every(
+          (n) => Number.isSafeInteger(n) && n >= 0,
+        ),
+    )
+  );
+}
 export function parseIndex(value: unknown) {
   if (value !== null && typeof value === "object" && "days" in value && validIndex(value.days)) {
     if ("periods" in value && value.periods === true) for (const d of value.days) d.periods = true;
-    return value.days.sort((a, b) => b.date.localeCompare(a.date));
+    const progress = "progress" in value ? value.progress : [];
+    if (!validProgress(progress)) throw new Error("日報進度格式不完整");
+    const recent = (a: { date: string }, b: { date: string }) => b.date.localeCompare(a.date);
+    return { days: value.days.sort(recent), progress: progress.sort(recent) };
   }
   throw new Error("日報清單格式不完整");
 }

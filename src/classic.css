@@ -111,7 +111,7 @@
   border-color: var(--blue);
 }
 .classic kbd {
-  font: 11px monospace;
+  font: 12px monospace;
   border: 1px solid var(--border);
   padding: 2px 5px;
   color: var(--soft);

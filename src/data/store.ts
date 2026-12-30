@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { createStore, useStore } from "../ui/store";
 import { notify } from "../ui/notices";
-import { type Day, type Story, parseDay, parseIndex } from "./types";
+import { type Day, type Progress, type Story, parseDay, parseIndex } from "./types";
 
 async function get(path: string): Promise<unknown> {
   const response = await fetch("./data/" + path + ".json", { cache: "no-store" });
@@ -10,17 +10,18 @@ async function get(path: string): Promise<unknown> {
 }
 interface Index {
   days: Day[];
+  progress: Progress[];
   loading: boolean;
   error: string;
   loaded: boolean;
 }
-const index = createStore<Index>({ days: [], loading: false, loaded: false, error: "" });
+const index = createStore<Index>({ days: [], progress: [], loading: false, loaded: false, error: "" });
 const message = (e: unknown) => (e instanceof Error ? e.message : "連線失敗");
 export async function refresh() {
   if (index.get().loading) return;
   index.set({ loading: true, error: "" });
   try {
-    const days = parseIndex(await get("index"));
+    const { days, progress } = parseIndex(await get("index"));
     if (JSON.stringify(days) !== JSON.stringify(index.get().days)) {
       const keep = new Map<string, Result>();
       for (const day of days) {
@@ -30,7 +31,7 @@ export async function refresh() {
       index.set({ days });
       reports.set({ data: keep });
     }
-    index.set({ loaded: true });
+    index.set({ loaded: true, progress });
   } catch (e) {
     const error = message(e);
     index.set({ error });
@@ -47,7 +48,7 @@ export function useIndex() {
     };
     document.addEventListener("visibilitychange", visible);
     const timer = setInterval(() => {
-      if (index.get().days.some((day) => day.progress)) visible();
+      if (index.get().progress.length > 0 || index.get().days.some((day) => day.progress)) visible();
     }, 60_000);
     return () => {
       clearInterval(timer);
