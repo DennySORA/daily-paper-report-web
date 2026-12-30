@@ -26,6 +26,7 @@ import { useKeys } from "./ui/keys";
 import { NoticeStack } from "./ui/toasts";
 import { Daily } from "./screens/daily";
 import { DailyProgress } from "./screens/progress";
+import { DotDelivery } from "./screens/dot-status";
 import { Compare, LoadState } from "./screens/compare";
 import { Calendar } from "./Calendar";
 import { Archive } from "./Archive";
@@ -421,6 +422,9 @@ function DateChoice({
 function Sources({ current, sources, en }: { current: Day; sources: Source[]; en: boolean }) {
   return (
     <div className="box sources">
+      {current.progress?.calendar === true && location.hostname !== "paper.dennysora.me" && (
+        <DotDelivery lang={en ? "en" : "zh"} />
+      )}
       <h2 className="row">
         {current.date}
         {current.progress?.calendar === true && (

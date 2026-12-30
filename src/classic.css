@@ -674,3 +674,38 @@
 .classic .source-row a {
   width: max-content;
 }
+.classic .dot-delivery {
+  margin: 20px 0 4px;
+  padding: 14px 20px 17px;
+  background: #0e151e;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.classic .dot-delivery h2 {
+  margin: 0;
+}
+.classic .dot-delivery dl {
+  display: grid;
+  grid-template-columns: 1.5fr repeat(3, 1fr);
+  gap: 24px;
+  margin-top: 14px;
+}
+.classic .dot-delivery dl > div + div {
+  border-left: 1px solid var(--line);
+  padding-left: 24px;
+}
+.classic .dot-delivery dt {
+  color: var(--soft);
+  font-size: 13px;
+}
+.classic .dot-delivery dd {
+  color: var(--blue);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+  margin-top: 4px;
+}
+.classic .dot-delivery dl > div:first-child dd {
+  color: var(--fg);
+  font-size: 18px;
+}
