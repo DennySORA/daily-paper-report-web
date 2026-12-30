@@ -221,7 +221,8 @@ export function paperStage(story: Story) {
   const p = story.paper;
   if (!p) return story.date;
   if (p.unrated_reason != null) return "未評";
-  if (p.deep_read !== undefined && p.rank != null && p.rank > 100) return p.deep_read ? "全文已評" : "摘要初評";
+  if (p.deep_read === false) return "未讀全文 · 初評";
+  if (p.deep_read && p.rank != null && p.rank > 100) return "全文已評";
   return label[story.mode];
 }
 export const collectionLabel = (d: Day) => (d.progress?.frozen_at != null ? "收集已凍結" : "收集核對中");

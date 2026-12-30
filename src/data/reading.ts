@@ -21,7 +21,8 @@ export function titleOf(s: Story, lang: Lang) {
 export function stageOf(s: Story, lang: Lang) {
   if (lang === "zh") return paperStage(s);
   if (s.paper?.unrated_reason != null) return "Unrated";
-  if (s.paper?.deep_read !== undefined && (s.paper.rank ?? 0) > 100) return s.paper.deep_read ? "Reviewed" : "Screened";
+  if (s.paper?.deep_read === false) return "Full text unread · Initial score";
+  if (s.paper?.deep_read && (s.paper.rank ?? 0) > 100) return "Reviewed";
   return {
     deep: "Full review",
     abstract: "Abstract review",

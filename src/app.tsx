@@ -305,18 +305,29 @@ export function App() {
                     </button>
                   </>
                 )}
-                <span className="push faint">
-                  {active === "papers" &&
-                    (current.papers === 0
-                      ? t("arXiv 休刊日 · 文章 ", "No arXiv announcement · Articles ") + number(current.articles)
-                      : current.mode === "preview"
-                        ? t(
-                            collectionStatus(current),
-                            current.progress?.frozen_at != null
-                              ? "Collection frozen · Waiting for dot"
-                              : "Checking collection · Waiting for dot",
-                          )
-                        : t("全文已讀 ", "Full reviews ") + number(current.reviewed))}
+                <span className="push faint" aria-live="polite">
+                  {(active === "papers" || active === "sources") &&
+                    (current.papers === 0 ? (
+                      t("arXiv 休刊日 · 文章 ", "No arXiv announcement · Articles ") + number(current.articles)
+                    ) : active === "papers" && current.mode === "preview" ? (
+                      t(
+                        collectionStatus(current),
+                        current.progress?.frozen_at != null
+                          ? "Collection frozen · Waiting for dot"
+                          : "Checking collection · Waiting for dot",
+                      )
+                    ) : (
+                      <>
+                        {t("全文已讀 ", "Full reviews ")}
+                        <strong>{number(current.reviewed)}</strong>
+                        {t(" 篇", "")}
+                        {current.mode === "preview" &&
+                          current.reviewed === 0 &&
+                          ((current.progress?.initial ?? 0) > 0
+                            ? t(" · 初評中", " · Screening")
+                            : t(" · 尚未評分", " · Not yet rated"))}
+                      </>
+                    ))}
                 </span>
                 {active === "saved" && shelves.compare.length > 0 && (
                   <a className="rim" href={"#/compare/" + day}>

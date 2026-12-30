@@ -166,7 +166,10 @@ export function Daily({
         terms.every((term) => textOf(s).includes(term)),
     );
     if (order === "title") rows.sort((a, b) => titleOf(a, lang).localeCompare(titleOf(b, lang)));
-    if (order === "score") rows.sort((a, b) => (b.paper?.score ?? -1) - (a.paper?.score ?? -1));
+    if (order === "score") {
+      const groupOf = (s: Story) => (s.paper?.score == null ? 2 : s.paper.deep_read === false ? 1 : 0);
+      rows.sort((a, b) => groupOf(a) - groupOf(b) || (b.paper?.score ?? -1) - (a.paper?.score ?? -1));
+    }
     return rows;
   }, [group, query, unread, seen, order, lang, topic]);
   const place = tab + topic + query + order + String(unread);
@@ -372,6 +375,7 @@ export function Daily({
                           <progress max="100" value={p.score} /> {score(p.score)}{" "}
                         </b>
                       )}
+                      {p?.deep_read === false && <span>{stageOf(s, lang)} · </span>}
                       {s.date !== day.date || view !== "papers" ? s.date + " · " : ""}
                       {p && <span>arXiv · </span>}
                       {categories(s).join(" · ")}
@@ -592,7 +596,9 @@ export function Reading({
       )}
       {p?.score != null && p.rank != null && (
         <div className="row score-line">
-          <span>{t("加權總分", "Weighted score")}</span>
+          <span>
+            {p.deep_read === false ? t("初評加權分數", "Weighted initial score") : t("加權總分", "Weighted score")}
+          </span>
           <b>{score(p.score)}</b>
           <span>/ 100</span>
           {p.initial_rank != null &&
