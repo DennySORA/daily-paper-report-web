@@ -127,7 +127,7 @@ export function App() {
       {across && scope.some((d) => d.mode.endsWith("preview")) && (
         <Reading icon={BookOpen} label="內網預覽" tone="warning" />
       )}
-      {!across && day && day.papers > 0 && <Reading icon={FileText} label="參評" value={number(day.candidates)} />}
+      {!across && day && day.papers > 0 && <Reading icon={FileText} label="收集論文" value={number(day.candidates)} />}
       {!across && day?.progress?.stage === "collect" && day.papers > 0 && (
         <>
           {(day.progress.initial ?? 0) > 0 && (

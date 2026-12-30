@@ -52,7 +52,6 @@ export interface Paper {
   authors: string[];
   affiliations?: string[];
   affiliation_reason?: string | null;
-  selected?: boolean;
   deep_read?: boolean;
   abstract: string;
   categories: string[];
@@ -106,6 +105,7 @@ function validIndex(days: unknown): days is Day[] {
         Number.isInteger(day.papers) &&
         Number.isInteger(day.articles) &&
         Number.isInteger(day.candidates) &&
+        (day.progress?.calendar !== true || day.papers === day.candidates) &&
         Number.isInteger(day.reviewed),
     )
   );

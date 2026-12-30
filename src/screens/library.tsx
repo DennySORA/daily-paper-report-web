@@ -209,15 +209,7 @@ export function Library({ day, days, scope, stories, shelves, title, view, pendi
   const [opened, setOpen] = useParam("open");
   const [q] = useParam("q");
   const [tags] = useParam("tags");
-  const [read, setRead] = useChoice("state", [
-    "all",
-    "unread",
-    "read",
-    "saved",
-    "unrated",
-    "pending",
-    "selected",
-  ] as const);
+  const [read, setRead] = useChoice("state", ["all", "unread", "read", "saved", "unrated", "pending"] as const);
   const [requested] = useParam("order");
   const rated = useMemo(() => stories.find((s) => (s.paper?.axes?.length ?? 0) > 0)?.paper?.axes, [stories]);
   const factors = useMemo(
@@ -252,7 +244,6 @@ export function Library({ day, days, scope, stories, shelves, title, view, pendi
         ((read === "unread" && readSet.has(s.key)) ||
           (read === "read" && !readSet.has(s.key)) ||
           (read === "saved" && !savedSet.has(s.key)) ||
-          (read === "selected" && s.paper?.selected !== true) ||
           (read === "unrated" && s.paper?.unrated_reason == null) ||
           (read === "pending" && (!s.paper || s.paper.score != null || s.paper.unrated_reason != null)))
       )
@@ -386,9 +377,6 @@ export function Library({ day, days, scope, stories, shelves, title, view, pendi
                       { id: "unread", label: "未讀" },
                       { id: "read", label: "已讀" },
                       { id: "saved", label: "已收藏" },
-                      ...(read === "selected" || input.some((s) => s.paper?.selected === true)
-                        ? ([{ id: "selected", label: "參評書目" }] as const)
-                        : []),
                       ...(read === "unrated" || input.some((s) => s.paper?.unrated_reason != null)
                         ? ([{ id: "unrated", label: "未評" }] as const)
                         : []),
