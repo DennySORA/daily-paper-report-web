@@ -48,7 +48,11 @@ export function Weights({ items }: { items: Signal[] }) {
   );
 }
 
-export function Byline({ paper: p }: { paper: Pick<Paper, "authors" | "affiliations" | "categories"> }) {
+export function Byline({
+  paper: p,
+}: {
+  paper: Pick<Paper, "authors" | "affiliations" | "categories" | "affiliation_reason">;
+}) {
   return (
     <>
       <section className="grid gap-2">
@@ -64,7 +68,9 @@ export function Byline({ paper: p }: { paper: Pick<Paper, "authors" | "affiliati
       <section className="grid gap-1">
         <h3 className="m-0 text-data font-semibold">機構與學校</h3>
         <div className="text-body wrap-anywhere text-fg-secondary">
-          {p.affiliations && p.affiliations.length > 0 ? p.affiliations.join(" · ") : "尚無可確認的機構"}
+          {p.affiliations && p.affiliations.length > 0
+            ? p.affiliations.join(" · ")
+            : (p.affiliation_reason ?? "尚無可確認的機構")}
         </div>
       </section>
       <section className="grid gap-1">

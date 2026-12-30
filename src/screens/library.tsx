@@ -46,6 +46,7 @@ const sorts = [
 ] as const;
 
 function Dates({ day, days, view }: Pick<LibraryProps, "day" | "days" | "view">) {
+  const calendar = day.progress?.calendar === true;
   const i = days.indexOf(day);
   const prev = days[i + 1];
   const next = days[i - 1];
@@ -58,15 +59,18 @@ function Dates({ day, days, view }: Pick<LibraryProps, "day" | "days" | "view">)
         size="icon-sm"
         variant="quiet"
         icon={ArrowLeft}
-        aria-label="上一個公告日"
+        aria-label={calendar ? "前一天" : "上一個公告日"}
         disabled={!prev}
         onClick={() => {
           if (prev) go(prev.date);
         }}
       />
       <Select
-        label="選擇公告日"
-        options={days.map((d) => ({ id: d.date, label: d.date + "　" + weekDay(d.date) }))}
+        label={calendar ? "選擇日期" : "選擇公告日"}
+        options={days.map((d) => ({
+          id: d.date,
+          label: d.date + "　" + weekDay(d.date) + (d.papers === 0 ? " · 休刊" : ""),
+        }))}
         value={day.date}
         onChange={go}
       />
@@ -74,7 +78,7 @@ function Dates({ day, days, view }: Pick<LibraryProps, "day" | "days" | "view">)
         size="icon-sm"
         variant="quiet"
         icon={ArrowRight}
-        aria-label="下一個公告日"
+        aria-label={calendar ? "後一天" : "下一個公告日"}
         disabled={!next}
         onClick={() => {
           if (next) go(next.date);
@@ -205,7 +209,15 @@ export function Library({ day, days, scope, stories, shelves, title, view, pendi
   const [opened, setOpen] = useParam("open");
   const [q] = useParam("q");
   const [tags] = useParam("tags");
-  const [read, setRead] = useChoice("state", ["all", "unread", "read", "saved", "unrated", "pending"] as const);
+  const [read, setRead] = useChoice("state", [
+    "all",
+    "unread",
+    "read",
+    "saved",
+    "unrated",
+    "pending",
+    "selected",
+  ] as const);
   const [requested] = useParam("order");
   const rated = useMemo(() => stories.find((s) => (s.paper?.axes?.length ?? 0) > 0)?.paper?.axes, [stories]);
   const factors = useMemo(
@@ -217,6 +229,8 @@ export function Library({ day, days, scope, stories, shelves, title, view, pendi
   const [style, setStyle] = useRemembered<"cards" | "rows">("digest.style", "cards");
   const saved = view === "saved";
   const daily = view === "papers" || view === "articles";
+  const quiet = view === "papers" && day.progress?.calendar === true && day.papers === 0;
+  const articles = view === "articles" || quiet;
   const period = view === "week" || view === "month";
   const look = useMemo(() => new Map(stories.map((s) => [s.key, s])), [stories]);
   const active = opened !== null ? look.get(opened) : undefined;
@@ -226,10 +240,10 @@ export function Library({ day, days, scope, stories, shelves, title, view, pendi
     if (view === "saved") {
       return shelves.saved.flatMap((id) => look.get(id) ?? []);
     }
-    if (view === "articles") return stories.filter((s) => s.article);
+    if (articles) return stories.filter((s) => s.article);
     if (view === "papers") return stories.filter((s) => s.paper);
     return stories;
-  }, [view, stories, shelves.saved, look]);
+  }, [view, stories, shelves.saved, look, articles]);
   const found = useMemo(() => {
     const words = q?.trim().toLowerCase().split(/\s+/u).filter(Boolean) ?? [];
     return input.filter((s) => {
@@ -238,6 +252,7 @@ export function Library({ day, days, scope, stories, shelves, title, view, pendi
         ((read === "unread" && readSet.has(s.key)) ||
           (read === "read" && !readSet.has(s.key)) ||
           (read === "saved" && !savedSet.has(s.key)) ||
+          (read === "selected" && s.paper?.selected !== true) ||
           (read === "unrated" && s.paper?.unrated_reason == null) ||
           (read === "pending" && (!s.paper || s.paper.score != null || s.paper.unrated_reason != null)))
       )
@@ -322,7 +337,11 @@ export function Library({ day, days, scope, stories, shelves, title, view, pendi
   if (ranked && factors) for (const f of factors) ordering.push({ id: f.label, label: "依" + f.label });
   if (ranked && rated) for (const axis of rated) ordering.push({ id: axis.label, label: "依" + axis.label });
   return (
-    <Page title={title} note={note} actions={daily || period ? <Dates day={day} days={days} view={view} /> : undefined}>
+    <Page
+      title={quiet ? "休刊日文章" : title}
+      note={note}
+      actions={daily || period ? <Dates day={day} days={days} view={view} /> : undefined}
+    >
       <Split
         name="papers.details"
         label="詳細資訊"
@@ -345,13 +364,13 @@ export function Library({ day, days, scope, stories, shelves, title, view, pendi
             <Panel raised scroll={false} busy={pending > 0}>
               <Toolbar label="搜尋、篩選與排序" className="gap-x-2 border-b border-line-subtle px-3">
                 <SearchField
-                  label={view === "articles" ? "搜尋文章、來源與摘要" : "搜尋標題、作者、機構與摘要"}
+                  label={articles ? "搜尋文章、來源與摘要" : "搜尋標題、作者、機構與摘要"}
                   value={q ?? ""}
                   onChange={search}
                 />
                 {options.length > 0 && (
                   <FilterMenu
-                    title={view === "papers" ? "研究領域" : view === "articles" ? "來源" : "領域與來源"}
+                    title={articles ? "來源" : view === "papers" ? "研究領域" : "領域與來源"}
                     options={options}
                     value={filter}
                     onChange={(ids) => {
@@ -367,6 +386,9 @@ export function Library({ day, days, scope, stories, shelves, title, view, pendi
                       { id: "unread", label: "未讀" },
                       { id: "read", label: "已讀" },
                       { id: "saved", label: "已收藏" },
+                      ...(read === "selected" || input.some((s) => s.paper?.selected === true)
+                        ? ([{ id: "selected", label: "參評書目" }] as const)
+                        : []),
                       ...(read === "unrated" || input.some((s) => s.paper?.unrated_reason != null)
                         ? ([{ id: "unrated", label: "未評" }] as const)
                         : []),

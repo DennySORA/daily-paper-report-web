@@ -2,6 +2,9 @@ export type Mode = "deep" | "abstract" | "preview" | "initial-preview" | "deep-p
 export interface Day {
   progress?: {
     stage: "collect" | "first" | "second" | "ready";
+    calendar?: boolean;
+    frozen_at?: string | null;
+    translation_target?: number;
     initial?: number;
     unrated?: number;
     bylines?: number;
@@ -48,6 +51,9 @@ export interface Paper {
   version: number;
   authors: string[];
   affiliations?: string[];
+  affiliation_reason?: string | null;
+  selected?: boolean;
+  deep_read?: boolean;
   abstract: string;
   categories: string[];
   pdf_url: string;
@@ -139,6 +145,7 @@ function validDigest(data: unknown, day: Day): data is Digest {
         (p.breakdown === undefined || signals(p.breakdown)) &&
         (day.mode !== "preview" && Number.isFinite(p.rank) && Number.isFinite(p.score)
           ? day.mode !== "deep" ||
+            (day.progress?.calendar === true && (p.rank ?? 0) > 100) ||
             (Array.isArray(p.axes) &&
               p.axes.length > 0 &&
               p.axes.every((a) => typeof a.comment === "string" && Number.isFinite(a.score)) &&
@@ -180,6 +187,20 @@ export const label = {
   "initial-preview": "dot 初評已凍結",
   "deep-preview": "dot 深讀翻譯中",
 };
+export function paperStage(story: Story) {
+  const p = story.paper;
+  if (!p) return story.date;
+  if (p.unrated_reason != null) return "未評";
+  if (p.deep_read !== undefined && p.rank != null && p.rank > 100) return p.deep_read ? "全文已評" : "摘要初評";
+  return label[story.mode];
+}
+export const collectionLabel = (d: Day) => (d.progress?.frozen_at != null ? "收集已凍結" : "收集核對中");
+export const collectionStatus = (d: Day) =>
+  d.papers === 0
+    ? collectionLabel(d)
+    : d.progress?.frozen_at != null
+      ? "收集已凍結，等 dot 打分"
+      : "收集核對中，等 dot 打分";
 export const dayPath = (date: string, article = false) => (article ? "/articles/" : "/papers/") + date;
 export const linkTo = (story: Story) => dayPath(story.date, !!story.article) + "?open=" + encodeURIComponent(story.key);
 export const categories = (story: Story) => (story.article ? [story.article.source] : (story.paper?.categories ?? []));
@@ -200,6 +221,7 @@ export function textOf(s: Story) {
     p?.categories.join(" "),
     p?.id,
     p?.unrated_reason,
+    p?.affiliation_reason,
     p?.breakdown?.flatMap((s) => s.evidence).join(" "),
     p?.insight,
     p?.overview,

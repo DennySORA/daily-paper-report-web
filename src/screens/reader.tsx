@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useEffect } from "react";
 import { type Shelves, toggle, viewed } from "../data/shelves";
-import { type Paper, type Story, label, linkTo, number, score } from "../data/types";
+import { type Paper, type Story, paperStage, linkTo, number, score } from "../data/types";
 import { Gauge } from "../ui/charts";
 import { copyAndTell } from "../ui/clipboard";
 import { Badge, Button, CopyButton, Link } from "../ui/controls";
@@ -153,9 +153,7 @@ export function Facts({ story, shelves, open, href }: ItemProps & { open: boolea
       <div key={story.key} className="grid min-h-0 flex-1 animate-fade-in content-start gap-5 overflow-y-auto p-4">
         <div className="grid gap-2.5">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={story.mode.endsWith("preview") ? "warning" : "info"}>
-              {p ? (p.unrated_reason != null ? "未評" : label[story.mode]) : story.date}
-            </Badge>
+            <Badge tone={story.mode.endsWith("preview") ? "warning" : "info"}>{paperStage(story)}</Badge>
             {p && (
               <span className="machine text-caption text-fg-secondary">
                 {p.id}v{p.version}
@@ -273,7 +271,7 @@ export function Reader({ story }: { story: Story }) {
           <h2 className="m-0 text-title font-semibold">{story.title}</h2>
         </header>
         <Passage title="未評原因" text={p?.unrated_reason ?? undefined} />
-        {story.mode === "deep-preview" && p?.score != null && (p.insight ?? "") === "" && (
+        {story.mode === "deep-preview" && p?.rank != null && p.rank <= 100 && (p.insight ?? "") === "" && (
           <p className="text-body text-warning">全文分數已凍結，中文導讀翻譯中。</p>
         )}
         <Passage title={p ? "新摘要" : "文章摘要"} text={story.summary} />

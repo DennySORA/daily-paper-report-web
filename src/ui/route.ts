@@ -88,7 +88,8 @@ export function usePlaceKeys(places: readonly { href: string }[]): void {
         return;
       if (event.target instanceof Element && event.target.closest(FIELD)) return;
       const place = places[Number(event.key) - 1];
-      if (place) navigate(place.href);
+      if (place?.href.startsWith("./") === true) location.assign(place.href);
+      else if (place) navigate(place.href);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { Shelves } from "../data/shelves";
-import { type Day, type Story, label, linkTo, score } from "../data/types";
+import { type Day, type Story, paperStage, linkTo, score } from "../data/types";
 import { Button, Link } from "../ui/controls";
 import { Page, Panel } from "../ui/layout";
 import { buttonLook, cn } from "../ui/look";
@@ -96,7 +96,7 @@ export function Compare({ stories, shelves, pending, failed, retry }: ListProps)
                       className="sticky top-0 z-10 border-b border-l border-line bg-surface px-5 py-3 align-top"
                     >
                       <div className="mb-1 flex items-center gap-2 text-data font-normal text-fg-tertiary">
-                        {s.date} · {s.paper?.unrated_reason != null ? "未評" : label[s.mode]}
+                        {s.date} · {paperStage(s)}
                         {s.paper?.score != null && (
                           <span className="machine ml-auto text-brand-cyan">
                             #{s.paper.rank} · {score(s.paper.score)} 分

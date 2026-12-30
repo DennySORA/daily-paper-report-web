@@ -15,7 +15,7 @@ import {
 import { lazy, Suspense, useEffect, useMemo } from "react";
 import { useShelves } from "./data/shelves";
 import { refresh, useIndex, useReports } from "./data/store";
-import { type Day, dayPath, label, number, weekDay } from "./data/types";
+import { type Day, collectionStatus, dayPath, label, number, weekDay } from "./data/types";
 import { DailyProgress } from "./screens/progress";
 import { Library } from "./screens/library";
 import { Compare } from "./screens/compare";
@@ -80,6 +80,7 @@ export function App() {
   useEffect(() => {
     document.title = names[view] + (day && !across ? " · " + day.date : "") + " | 每日論文報";
   }, [view, day, across]);
+  const calendar = days.some((d) => d.progress?.calendar === true);
   const places: Place[] = [
     { href: dayPath(current), label: names.papers, icon: ListOrdered, count: day?.papers ?? 0 },
     { href: dayPath(current, true), label: names.articles, icon: Globe, count: day?.articles ?? 0 },
@@ -88,23 +89,31 @@ export function App() {
     { href: "/compare", label: names.compare, icon: Columns2, count: shelves.compare.length },
     { href: "/week/" + current, label: names.week, icon: ChartNoAxesCombined },
     { href: "/month/" + current, label: names.month, icon: Telescope },
+    ...(calendar
+      ? [
+          { href: "./collection/", label: "收集進度", icon: CalendarDays },
+          { href: "./sample/", label: "單篇測試", icon: BookOpen },
+        ]
+      : []),
     ...days.map(({ date, papers, articles }) => ({
-      label: date.slice(5).replace("-", " / ") + "　" + weekDay(date),
+      label: date.slice(5).replace("-", " / ") + "　" + (papers === 0 ? "休刊" : weekDay(date)),
       href:
         "/" + (article ? "articles" : view === "week" || view === "month" ? view : "papers") + "/" + date + "?archive",
       icon: FileText,
-      count: article ? articles : papers,
+      count: article || papers === 0 ? articles : papers,
       group: { icon: CalendarDays, label: date.slice(0, 4) + " 年 " + date.slice(5, 7) + " 月" },
     })),
   ];
   const active = places[pages.indexOf(view)]?.href ?? "/";
   const status = (
     <>
-      {!across && day && <Reading icon={CalendarDays} label="公告日" value={day.date} />}
+      {!across && day && (
+        <Reading icon={CalendarDays} label={day.papers === 0 ? "休刊日" : "公告日"} value={day.date} />
+      )}
       {!across && day && (
         <Reading
           icon={BookOpen}
-          label={day.progress?.stage === "first" ? "初評已凍結" : label[day.mode]}
+          label={day.mode === "preview" && day.progress?.calendar === true ? collectionStatus(day) : label[day.mode]}
           tone={day.mode.endsWith("preview") ? "warning" : "action"}
         />
       )}
@@ -118,10 +127,12 @@ export function App() {
       {across && scope.some((d) => d.mode.endsWith("preview")) && (
         <Reading icon={BookOpen} label="內網預覽" tone="warning" />
       )}
-      {!across && day && <Reading icon={FileText} label="候選" value={number(day.candidates)} />}
-      {!across && day?.progress?.stage === "collect" && (
+      {!across && day && day.papers > 0 && <Reading icon={FileText} label="參評" value={number(day.candidates)} />}
+      {!across && day?.progress?.stage === "collect" && day.papers > 0 && (
         <>
-          <Reading icon={BookOpen} label="初評" value={number(day.progress.initial ?? 0)} />
+          {(day.progress.initial ?? 0) > 0 && (
+            <Reading icon={BookOpen} label="初評" value={number(day.progress.initial ?? 0)} />
+          )}
           {(day.progress.unrated ?? 0) > 0 && (
             <Reading icon={FileText} label="未評" value={number(day.progress.unrated ?? 0)} />
           )}
@@ -132,13 +143,13 @@ export function App() {
         <Reading
           icon={BookOpen}
           label="已翻譯"
-          value={number(day.progress.translations ?? 0) + " / " + number(day.papers - (day.progress.unrated ?? 0))}
+          value={number(day.progress.translations ?? 0) + " / " + number(day.progress.translation_target ?? day.papers)}
         />
       )}
       {!across && day && day.reviewed > 0 && (
         <Reading icon={ListOrdered} label="已讀全文" value={number(day.reviewed)} />
       )}
-      {day && <Reading icon={Newspaper} label="公告日數" value={number(days.length)} />}
+      {day && <Reading icon={Newspaper} label={calendar ? "收錄天數" : "公告日數"} value={number(days.length)} />}
       <Button
         variant="quiet"
         icon={RefreshCw}
@@ -149,7 +160,7 @@ export function App() {
           void refresh();
         }}
       />
-      {day?.progress && <DailyProgress date={day.date} />}
+      {day?.progress && <DailyProgress date={day.date} days={days} />}
     </>
   );
   return (
@@ -226,6 +237,12 @@ export function App() {
 
 function DayLink({ href = "", ...props }: React.ComponentProps<"a">) {
   const path = usePath();
+  if (href.startsWith("./"))
+    return (
+      <a {...props} href={href}>
+        {props.children}
+      </a>
+    );
   const date = href.endsWith("?archive") ? href.slice(0, -8) : null;
   return (
     <Link

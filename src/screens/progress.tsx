@@ -1,6 +1,6 @@
 import { Activity, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
-import { dayPath, number } from "../data/types";
+import { type Day, collectionStatus, dayPath, number } from "../data/types";
 import { Badge, Button, Link } from "../ui/controls";
 import { Meter } from "../ui/data";
 import { DetailsDialog, DetailsHeader } from "../ui/details";
@@ -56,12 +56,12 @@ const stamp = (iso: string | null) =>
         timeStyle: "short",
         hour12: false,
       });
-function Stage({ day: d }: { day: Row }) {
+function Stage({ day: d, calendar }: { day: Row; calendar: Day | undefined }) {
   if (d.live) return <Badge tone="success">已上線</Badge>;
   if (d.pushed) return <Badge tone="info">確認上線中</Badge>;
   if (d.second) return <Badge tone="entity">{d.zh >= 100 ? "等待發佈" : "翻譯導讀"}</Badge>;
   if (d.first) return <Badge tone="action">{d.remaining === 0 ? "等待二次凍結" : "閱讀全文"}</Badge>;
-  if (d.initial === 0) return <Badge tone="warning">等 dot 打分</Badge>;
+  if (d.initial === 0) return <Badge tone="warning">{calendar ? collectionStatus(calendar) : "等 dot 打分"}</Badge>;
   if (d.checked === 0 && d.initial + d.unrated === d.candidates) return <Badge>等待查機構</Badge>;
   if (d.checked === 0) return <Badge tone="info">摘要初評</Badge>;
   if (d.initial + d.unrated < d.candidates && d.checked < d.candidates) return <Badge tone="info">初評與查機構</Badge>;
@@ -79,7 +79,7 @@ function Measure({ value, total, name }: { value: number; total: number; name: s
     </div>
   );
 }
-function Board({ status, date }: { status: Status; date: string }) {
+function Board({ status, date, calendar }: { status: Status; date: string; calendar: Day[] }) {
   const { days, backup, paused_until: pause } = status;
   const due = pause !== null && Date.parse(pause) > Date.parse(status.updated);
   return (
@@ -99,11 +99,11 @@ function Board({ status, date }: { status: Status; date: string }) {
               {[
                 "公告日",
                 "目前階段",
-                "論文",
+                "參評書目",
                 "文章",
                 "初評 / 可評",
-                "未評",
-                "查署名 / 論文",
+                "參評中未評",
+                "查署名 / 參評",
                 "有機構",
                 "全文已讀",
                 "前百待讀",
@@ -137,7 +137,7 @@ function Board({ status, date }: { status: Status; date: string }) {
                   </Link>
                 </td>
                 <td>
-                  <Stage day={d} />
+                  <Stage day={d} calendar={calendar.find((e) => e.date === d.date)} />
                 </td>
                 <td>{number(d.candidates)}</td>
                 <td>{number(d.articles)}</td>
@@ -175,7 +175,7 @@ function Board({ status, date }: { status: Status; date: string }) {
   );
 }
 
-export function DailyProgress({ date }: { date: string }) {
+export function DailyProgress({ date, days }: { date: string; days: Day[] }) {
   const [display, setDisplay] = useParam("progress");
   const [status, setStatus] = useState<Status>();
   const [error, setError] = useState(false);
@@ -243,7 +243,7 @@ export function DailyProgress({ date }: { date: string }) {
           </Button>
         </DetailsHeader>
         {error && <Failure title="無法更新進度" body="可按更新重試。" />}
-        {status ? <Board status={status} date={date} /> : !error && <SkeletonRows label="讀取進度" />}
+        {status ? <Board status={status} date={date} calendar={days} /> : !error && <SkeletonRows label="讀取進度" />}
       </DetailsDialog>
     </>
   );
