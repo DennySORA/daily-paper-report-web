@@ -26,7 +26,7 @@ import { useKeys } from "./ui/keys";
 import { NoticeStack } from "./ui/toasts";
 import { Daily } from "./screens/daily";
 import { DailyProgress } from "./screens/progress";
-import { Compare } from "./screens/compare";
+import { Compare, LoadState } from "./screens/compare";
 import { Calendar } from "./Calendar";
 import { Archive } from "./Archive";
 import { Period } from "./Period";
@@ -49,7 +49,7 @@ export function App() {
   const current = days.find((d) => d.date === date) ?? days[0];
   const shelves = useShelves();
   const [q] = useParam("q");
-  const [term, setTerm] = useState(q ?? "");
+  const [tab] = useParam("tab");
   const searchRef = useRef<HTMLInputElement>(null);
   const en = lang === "en";
   const t = (zh: string, eng: string) => (en ? eng : zh);
@@ -75,7 +75,14 @@ export function App() {
   const report = useReports(scope);
   const day = current?.date ?? "";
   const go = (value: string) => {
-    navigate(active === "sources" ? "/sources/" + value : dayPath(value, section === "articles"));
+    const to = days.find((d) => d.date === value);
+    const articles =
+      to?.papers === 0 || ((tab === "article" || (tab == null && section === "articles")) && current?.papers !== 0);
+    navigate(
+      active === "sources"
+        ? "/sources/" + value
+        : dayPath(value, articles) + (tab === "paper" && !articles ? "?tab=paper" : ""),
+    );
   };
   const at = current ? days.indexOf(current) : -1;
   const jump = (index: number) => {
@@ -88,22 +95,36 @@ export function App() {
   };
   useKeys({
     "mod+k": find,
+    b: () => {
+      setRail(!rail);
+    },
     "?": () => {
       setHelp(!help);
     },
     escape: () => {
       setHelp(false);
     },
-    "[": () => {
-      jump(at + 1);
-    },
-    "]": () => {
-      jump(at - 1);
-    },
   });
+  useKeys(
+    {
+      "[": () => {
+        jump(at + 1);
+      },
+      "]": () => {
+        jump(at - 1);
+      },
+    },
+    active !== "week",
+  );
   useEffect(() => {
-    document.title = name[en ? 2 : 1] + " · " + day + " | " + (en ? "Paper Daily" : "論文日報");
-  }, [en, name, day]);
+    document.documentElement.lang = en ? "en" : "zh-Hant";
+    document.title =
+      (section === "compare" ? (en ? "Compare papers" : "並排比較") : name[en ? 2 : 1]) +
+      " · " +
+      day +
+      " | " +
+      (en ? "Paper Daily" : "論文日報");
+  }, [en, name, day, section]);
   const currentDate = day
     ? new Date(day + "T12:00:00").toLocaleDateString(en ? "en-US" : "zh-TW", { weekday: en ? "short" : "narrow" })
     : "";
@@ -118,8 +139,15 @@ export function App() {
             className="find"
             onSubmit={(e) => {
               e.preventDefault();
-              const typed = term.trim();
-              navigate(days.some((d) => d.date === typed) ? dayPath(typed) : "/search?q=" + encodeURIComponent(typed));
+              const typed = searchRef.current?.value.trim() ?? "";
+              const parts = /^(?:(\d{4})[-/.])?(\d{1,2})[-/.](\d{1,2})$/u.exec(typed);
+              const requested = parts
+                ? [parts[1] ?? day.slice(0, 4), parts[2]?.padStart(2, "0"), parts[3]?.padStart(2, "0")].join("-")
+                : typed;
+              const match = days.find((d) => d.date === requested);
+              navigate(
+                match ? dayPath(match.date, match.papers === 0) : "/search/" + day + "?q=" + encodeURIComponent(typed),
+              );
               searchRef.current?.blur();
             }}
           >
@@ -128,9 +156,10 @@ export function App() {
               ref={searchRef}
               type="search"
               aria-label={t("搜尋論文或日期", "Search papers or dates")}
-              value={term}
-              onChange={(e) => {
-                setTerm(e.target.value);
+              key={section + day + (q ?? "")}
+              defaultValue={q ?? ""}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") e.currentTarget.blur();
               }}
               placeholder={t("搜尋論文、文章或日期", "Search papers, articles or dates")}
             />
@@ -238,11 +267,15 @@ export function App() {
               periods={current.periods === true}
             />
           ) : section === "compare" ? (
-            <Compare {...report} shelves={shelves} />
+            <Compare {...report} shelves={shelves} lang={lang} date={day} />
           ) : (
             <>
               <div className="daily-header row">
-                <h1 id="page-title">{active === "papers" ? day + "（" + currentDate + "）" : t(name[1], name[2])}</h1>
+                <h1 id="page-title">
+                  {active === "papers"
+                    ? day + (en ? " · " + currentDate : "（" + currentDate + "）")
+                    : t(name[1], name[2])}
+                </h1>
                 {active === "papers" && at === 0 && <small className="tag">{t("最新", "Latest")}</small>}
                 {(active === "papers" || active === "sources") && (
                   <>
@@ -274,7 +307,7 @@ export function App() {
                 <span className="push faint">
                   {active === "papers" &&
                     (current.papers === 0
-                      ? t("休刊日", "No announcement")
+                      ? t("arXiv 休刊日 · 文章 ", "No arXiv announcement · Articles ") + number(current.articles)
                       : current.mode === "preview"
                         ? t(
                             collectionStatus(current),
@@ -284,16 +317,24 @@ export function App() {
                           )
                         : t("全文已讀 ", "Full reviews ") + number(current.reviewed))}
                 </span>
-                {current.progress && !en && <DailyProgress date={day} days={days} />}
+                {active === "saved" && shelves.compare.length > 0 && (
+                  <a className="rim" href={"#/compare/" + day}>
+                    {t("查看比較", "Compare")} ({shelves.compare.length})
+                  </a>
+                )}
+                {current.progress && active === "papers" && <DailyProgress date={day} days={days} lang={lang} />}
               </div>
               {active === "sources" ? (
-                <Sources current={current} sources={report.stories[0]?.sources ?? []} en={en} />
+                <>
+                  <LoadState {...report} lang={lang} />
+                  <Sources current={current} sources={report.stories[0]?.sources ?? []} en={en} />
+                </>
               ) : (
                 <Daily
-                  key={section + day + (q ?? "")}
+                  key={section + day}
                   day={current}
                   view={active}
-                  article={section === "articles"}
+                  article={section === "articles" || (active === "papers" && current.papers === 0)}
                   lang={lang}
                   shelves={shelves}
                   {...report}
@@ -329,11 +370,19 @@ export function App() {
             </button>
             <p>Ctrl K · {t("搜尋", "Search")}</p>
             <p>J / K · {t("下一篇 / 上一篇", "Next / Previous")}</p>
-            <p>[ / ] · {t("前一天 / 後一天", "Previous / Next day")}</p>
-            <p>B · {t("收藏", "Save")}</p>
+            <p>[ / ] · {t("上一日或期 / 下一日或期", "Previous / Next day or issue")}</p>
+            <p>O / P · {t("開啟原文 / PDF", "Open article / PDF")}</p>
+            <p>S · {t("收藏", "Save")}</p>
+            <p>M · {t("標記已讀或未讀", "Mark read or unread")}</p>
+            <p>E · {t("新摘要雙語對照", "Bilingual summary")}</p>
+            <p>1 / 2 / 3 · {t("全部 / 論文 / 文章", "All / Papers / Articles")}</p>
+            <p>U · {t("只看未讀", "Unread only")}</p>
+            <p>/ · {t("篩選清單", "Filter list")}</p>
+            <p>F · {t("展開或收起清單", "Toggle list")}</p>
+            <p>B · {t("展開或收起側欄", "Toggle sidebar")}</p>
           </div>
         )}
-        <NoticeStack />
+        <NoticeStack english={en} />
       </div>
     </Tooltip.Provider>
   );
@@ -380,9 +429,33 @@ function Sources({ current, sources, en }: { current: Day; sources: Source[]; en
           </a>
         )}
       </h2>
+      <div className="source-row faint">
+        <span>{en ? "Source" : "來源"}</span>
+        <span>{en ? "Status" : "狀態"}</span>
+        <span>{en ? "Collected" : "收集篇數"}</span>
+        <span>{en ? "Updated" : "更新時間"}</span>
+        <span>{en ? "Original" : "原站"}</span>
+      </div>
       <div className="source-row">
-        <span>arXiv</span>
-        <span>{number(current.papers)}</span>
+        <strong>arXiv</strong>
+        <span>
+          {current.papers === 0
+            ? en
+              ? "No announcement"
+              : "休刊"
+            : current.progress && current.progress.frozen_at == null
+              ? en
+                ? "Checking"
+                : "核對中"
+              : en
+                ? "Complete"
+                : "已核對"}
+        </span>
+        <a href={"#/papers/" + current.date}>{number(current.candidates)}</a>
+        <span>{current.progress?.frozen_at?.slice(0, 16).replace("T", " ") ?? "—"}</span>
+        <a href={"https://arxiv.org/catchup/cs/" + current.date + "?abs=True"} target="_blank" rel="noreferrer">
+          arXiv · cs
+        </a>
       </div>
       {sources.map((s) => (
         <div className="source-row" key={s.source}>
@@ -390,8 +463,12 @@ function Sources({ current, sources, en }: { current: Day; sources: Source[]; en
           <span>
             {s.ok ? (s.covered ? (en ? "Complete" : "已核對") : en ? "Pending" : "核對中") : en ? "Failed" : "讀取失敗"}
           </span>
-          <span>{s.count}</span>
-          <span>{s.fetched?.slice(0, 16).replace("T", " ")}</span>
+          {s.count > 0 ? (
+            <a href={"#/articles/" + current.date + "?topic=" + encodeURIComponent(s.source)}>{s.count}</a>
+          ) : (
+            <span>0</span>
+          )}
+          <span>{s.fetched?.slice(0, 16).replace("T", " ") ?? "—"}</span>
           {s.url != null && /^https?:/iu.test(s.url) && (
             <a href={s.url} target="_blank" rel="noreferrer">
               {en ? "Source" : "來源"}

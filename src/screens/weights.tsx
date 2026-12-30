@@ -1,6 +1,6 @@
 import { type Paper, type Signal, number, score } from "../data/types";
 import { Badge } from "../ui/controls";
-import { cn } from "../ui/look";
+import { type Lang, say } from "../data/reading";
 
 function Evidence({ line }: { line: string }) {
   if (!/^https?:\/\/\S+$/iu.test(line)) return line;
@@ -11,36 +11,40 @@ function Evidence({ line }: { line: string }) {
   );
 }
 
-export function Weights({ items }: { items: Signal[] }) {
-  const row = "grid grid-cols-[minmax(0,1fr)_3.3rem_2.5rem_4rem] gap-x-1 items-baseline text-right";
+const signals: Record<string, string> = {
+  model: "Eight review criteria",
+  topic: "Topics of interest",
+  entity: "Followed authors and affiliations",
+  release: "Code or model released",
+  venue: "Accepted or published",
+  hf: "Hugging Face daily picks",
+};
+export function Weights({ items, lang = "zh" }: { items: Signal[]; lang?: Lang }) {
+  const t = say(lang);
   return (
-    <section aria-label="加權分解" className="grid min-w-0 text-data">
-      <div className={cn(row, "pb-1 text-caption text-fg-tertiary")}>
-        <strong className="text-left text-data text-fg">加權分解</strong>
-        <span>原分</span>
-        <span>權重</span>
-        <span>計入</span>
+    <section className="score-sources" aria-label={t("加權依據", "Score sources")}>
+      <div>
+        <strong>{t("加權依據", "Score sources")}</strong>
+        <span>{t("原分", "Score")}</span>
+        <span>{t("權重", "Weight")}</span>
+        <span>{t("計入", "Points")}</span>
       </div>
       {items.map((item) => (
-        <div key={item.key} className={cn(row, "border-t border-line-subtle py-2")}>
-          <span className="text-left font-medium wrap-anywhere">{item.label}</span>
-          <span className="machine text-fg-secondary">{score(item.score)}</span>
-          <span className="machine text-fg-tertiary">{score(item.weight)}%</span>
-          <strong title={String(item.points)} className="machine text-brand-cyan">
-            {item.points}
-          </strong>
-          <div className="col-span-full mt-1 grid gap-1 text-left wrap-anywhere text-fg-secondary">
-            {item.evidence.length > 0 ? (
-              item.evidence.map((line) => (
-                <div key={line}>
-                  <Evidence line={line} />
-                </div>
-              ))
-            ) : (
-              <span className="text-caption text-fg-tertiary">
-                {item.key === "model" ? "依八項模型評分加權" : "未找到相關證據"}
-              </span>
-            )}
+        <div key={item.key}>
+          <span>{t(item.label, signals[item.key] ?? item.label)}</span>
+          <span>{score(item.score)}</span>
+          <span>{score(item.weight)}%</span>
+          <b title={String(item.points)}>{score(item.points)}</b>
+          <div>
+            {item.evidence.length
+              ? item.evidence.map((line) => (
+                  <p key={line}>
+                    <Evidence line={line} />
+                  </p>
+                ))
+              : item.key === "model"
+                ? t("依八項評分加權", "Weighted across eight review criteria")
+                : t("未找到相關證據", "No evidence recorded")}
           </div>
         </div>
       ))}

@@ -1,3 +1,4 @@
+import { say, type Lang } from "../data/reading";
 import { Activity, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { type Day, collectionStatus, dayPath, number } from "../data/types";
@@ -47,27 +48,43 @@ function isStatus(s: unknown): s is Status {
     )
   );
 }
-const stamp = (iso: string | null) =>
+const stamp = (iso: string | null, lang: Lang) =>
   iso === null
-    ? "尚無紀錄"
-    : new Date(iso).toLocaleString("zh-TW", {
+    ? say(lang)("尚無紀錄", "N/A")
+    : new Date(iso).toLocaleString(lang === "zh" ? "zh-TW" : "en-GB", {
         timeZone: "Asia/Taipei",
         dateStyle: "short",
         timeStyle: "short",
         hour12: false,
       });
-function Stage({ day: d, calendar }: { day: Row; calendar: Day | undefined }) {
-  if (d.live) return <Badge tone="success">已上線</Badge>;
-  if (d.pushed) return <Badge tone="info">確認上線中</Badge>;
-  if (d.second) return <Badge tone="entity">{d.zh >= 100 ? "等待發佈" : "翻譯導讀"}</Badge>;
-  if (d.first) return <Badge tone="action">{d.remaining === 0 ? "等待二次凍結" : "閱讀全文"}</Badge>;
-  if (d.initial === 0) return <Badge tone="warning">{calendar ? collectionStatus(calendar) : "等 dot 打分"}</Badge>;
-  if (d.checked === 0 && d.initial + d.unrated === d.candidates) return <Badge>等待查機構</Badge>;
-  if (d.checked === 0) return <Badge tone="info">摘要初評</Badge>;
-  if (d.initial + d.unrated < d.candidates && d.checked < d.candidates) return <Badge tone="info">初評與查機構</Badge>;
-  if (d.initial + d.unrated < d.candidates) return <Badge tone="info">摘要初評</Badge>;
-  if (d.checked < d.candidates) return <Badge tone="info">查機構</Badge>;
-  return <Badge>等待初評凍結</Badge>;
+function Stage({ day: d, calendar, lang }: { day: Row; calendar: Day | undefined; lang: Lang }) {
+  const t = say(lang);
+  if (d.live) return <Badge tone="success">{t("已上線", "Live")}</Badge>;
+  if (d.pushed) return <Badge tone="info">{t("確認上線中", "Verifying release")}</Badge>;
+  if (d.second)
+    return (
+      <Badge tone="entity">{d.zh >= 100 ? t("等待發佈", "Ready to publish") : t("翻譯導讀", "Translating")}</Badge>
+    );
+  if (d.first)
+    return (
+      <Badge tone="action">
+        {d.remaining === 0 ? t("等待二次凍結", "Second freeze pending") : t("閱讀全文", "Reading full texts")}
+      </Badge>
+    );
+  if (d.initial === 0)
+    return (
+      <Badge tone="warning">
+        {lang === "zh" && calendar ? collectionStatus(calendar) : t("等 dot 打分", "Waiting for dot")}
+      </Badge>
+    );
+  if (d.checked === 0 && d.initial + d.unrated === d.candidates)
+    return <Badge>{t("等待查機構", "Pending affiliations")}</Badge>;
+  if (d.checked === 0) return <Badge tone="info">{t("摘要初評", "Abstract reviews")}</Badge>;
+  if (d.initial + d.unrated < d.candidates && d.checked < d.candidates)
+    return <Badge tone="info">{t("初評與查機構", "Reviews and affiliations")}</Badge>;
+  if (d.initial + d.unrated < d.candidates) return <Badge tone="info">{t("摘要初評", "Abstract reviews")}</Badge>;
+  if (d.checked < d.candidates) return <Badge tone="info">{t("查機構", "Affiliations")}</Badge>;
+  return <Badge>{t("等待初評凍結", "First freeze pending")}</Badge>;
 }
 function Measure({ value, total, name }: { value: number; total: number; name: string }) {
   return (
@@ -79,35 +96,44 @@ function Measure({ value, total, name }: { value: number; total: number; name: s
     </div>
   );
 }
-function Board({ status, date, calendar }: { status: Status; date: string; calendar: Day[] }) {
+function Board({ status, date, calendar, lang }: { status: Status; date: string; calendar: Day[]; lang: Lang }) {
+  const t = say(lang);
   const { days, backup, paused_until: pause } = status;
   const due = pause !== null && Date.parse(pause) > Date.parse(status.updated);
   return (
     <>
       <div className="flex flex-wrap items-center gap-2 px-6 pb-4">
         <Badge tone="success">
-          上線 {days.filter((d) => d.live).length} / {days.length} 天
+          {t("上線", "Live")} {days.filter((d) => d.live).length} / {days.length}
         </Badge>
-        <Badge tone="info">初評凍結 {days.filter((d) => d.first).length} 天</Badge>
-        <Badge tone="entity">全文凍結 {days.filter((d) => d.second).length} 天</Badge>
-        {due && <Badge tone="warning">暫停至 {stamp(pause)}</Badge>}
+        <Badge tone="info">
+          {t("初評凍結", "First freeze")} {days.filter((d) => d.first).length}
+        </Badge>
+        <Badge tone="entity">
+          {t("全文凍結", "Second freeze")} {days.filter((d) => d.second).length}
+        </Badge>
+        {due && (
+          <Badge tone="warning">
+            {t("暫停至", "Paused until")} {stamp(pause, lang)}
+          </Badge>
+        )}
       </div>
       <div className="min-h-0 flex-1 overflow-auto border-y border-line">
         <table className="machine w-full border-separate border-spacing-0 text-right text-data">
           <thead>
             <tr>
               {[
-                "公告日",
-                "目前階段",
-                "論文",
-                "文章",
-                "初評 / 可評",
-                "未評",
-                "查署名 / 論文",
-                "有機構",
-                "全文已讀",
-                "前百待讀",
-                "繁中導讀",
+                t("公告日", "Date"),
+                t("目前階段", "Status"),
+                t("論文", "Papers"),
+                t("文章", "Articles"),
+                t("初評 / 可評", "Reviewed / eligible"),
+                t("未評", "Unrated"),
+                t("查署名 / 論文", "Bylines / total"),
+                t("有機構", "Matched"),
+                t("全文已讀", "Read"),
+                t("前百待讀", "Pending"),
+                t("繁中導讀", "Chinese"),
               ].map((col) => (
                 <th
                   key={col}
@@ -137,16 +163,16 @@ function Board({ status, date, calendar }: { status: Status; date: string; calen
                   </Link>
                 </td>
                 <td>
-                  <Stage day={d} calendar={calendar.find((e) => e.date === d.date)} />
+                  <Stage lang={lang} day={d} calendar={calendar.find((e) => e.date === d.date)} />
                 </td>
                 <td>{number(d.candidates)}</td>
                 <td>{number(d.articles)}</td>
                 <td>
-                  <Measure name="初評" value={d.initial} total={d.candidates - d.unrated} />
+                  <Measure name={t("初評", "Abstract reviews")} value={d.initial} total={d.candidates - d.unrated} />
                 </td>
                 <td>{number(d.unrated)}</td>
                 <td>
-                  <Measure name="查署名" value={d.checked} total={d.candidates} />
+                  <Measure name={t("查署名", "Bylines")} value={d.checked} total={d.candidates} />
                 </td>
                 <td>{number(d.matched)}</td>
                 <td>{number(d.deep)}</td>
@@ -154,7 +180,7 @@ function Board({ status, date, calendar }: { status: Status; date: string; calen
                   {d.remaining === null ? "—" : number(d.remaining)}
                 </td>
                 <td>
-                  <Measure name="繁中導讀" value={d.zh} total={100} />
+                  <Measure name={t("繁中導讀", "Chinese")} value={d.zh} total={100} />
                 </td>
               </tr>
             ))}
@@ -164,18 +190,25 @@ function Board({ status, date, calendar }: { status: Status; date: string; calen
       <footer className="flex flex-wrap items-center gap-x-6 gap-y-1 px-6 py-4 text-data text-fg-secondary">
         {backup && (
           <>
-            <span>加密備份 {number(backup.bytes)} 位元組</span>
-            <span>上傳 {stamp(backup.pushed)}</span>
-            <span>還原驗證 {stamp(backup.verified)}</span>
+            <span>
+              {t("加密備份", "Encrypted backup")} {number(backup.bytes)} {t("位元組", "bytes")}
+            </span>
+            <span>
+              {t("上傳", "Uploaded")} {stamp(backup.pushed, lang)}
+            </span>
+            <span>
+              {t("還原驗證", "Restore verified")} {stamp(backup.verified, lang)}
+            </span>
           </>
         )}
-        <span>前百待讀會隨全文改分而變動。</span>
+        <span>{t("前百待讀會隨全文改分而變動。", "Pending reviews change as the top 100 shifts.")}</span>
       </footer>
     </>
   );
 }
 
-export function DailyProgress({ date, days }: { date: string; days: Day[] }) {
+export function DailyProgress({ date, days, lang = "zh" }: { date: string; days: Day[]; lang?: Lang }) {
+  const t = say(lang);
   const [display, setDisplay] = useParam("progress");
   const [status, setStatus] = useState<Status>();
   const [error, setError] = useState(false);
@@ -212,15 +245,16 @@ export function DailyProgress({ date, days }: { date: string; days: Day[] }) {
         size="sm"
         variant="quiet"
         icon={Activity}
-        className="ml-auto"
+        className="ml-3"
         data-item="progress"
         onClick={() => {
           setDisplay("1");
         }}
       >
-        每日進度
+        {t("每日進度", "Daily progress")}
       </Button>
       <DetailsDialog
+        closeLabel={t("關閉", "Close")}
         item={open ? "progress" : null}
         onClose={() => {
           setDisplay(null);
@@ -228,8 +262,12 @@ export function DailyProgress({ date, days }: { date: string; days: Day[] }) {
         className="max-w-[min(90vw,82rem)]"
       >
         <DetailsHeader
-          name="每日進度"
-          note={status ? "台北時間 " + stamp(status.updated) + " 更新" : "收集、評分與上線進度"}
+          name={t("每日進度", "Daily progress")}
+          note={
+            status
+              ? t("台北時間 ", "Updated in Taipei ") + stamp(status.updated, lang)
+              : t("收集、評分與上線進度", "Collection, reviews and publication")
+          }
         >
           <Button
             size="sm"
@@ -239,11 +277,20 @@ export function DailyProgress({ date, days }: { date: string; days: Day[] }) {
               setVersion((n) => n + 1);
             }}
           >
-            更新
+            {t("更新", "Refresh")}
           </Button>
         </DetailsHeader>
-        {error && <Failure title="無法更新進度" body="可按更新重試。" />}
-        {status ? <Board status={status} date={date} calendar={days} /> : !error && <SkeletonRows label="讀取進度" />}
+        {error && (
+          <Failure
+            title={t("無法更新進度", "Progress unavailable")}
+            body={t("可按更新重試。", "Select Refresh to retry.")}
+          />
+        )}
+        {status ? (
+          <Board lang={lang} status={status} date={date} calendar={days} />
+        ) : (
+          !error && <SkeletonRows label={t("讀取進度", "Loading progress")} />
+        )}
       </DetailsDialog>
     </>
   );

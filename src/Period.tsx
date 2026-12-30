@@ -2,6 +2,7 @@ import { CalendarRange, ChevronLeft, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useShelves } from "./data/shelves";
 import { Reading } from "./screens/daily";
+import { useKeys } from "./ui/keys";
 import { DailyLeads } from "./Archive";
 import type { CalendarProps } from "./Calendar";
 import { type Story, number, parseDay, score } from "./data/types";
@@ -176,6 +177,14 @@ export function Period({ period, onPeriod, periods, ...props }: PeriodProps) {
   const at = keys.indexOf(current);
   const older = keys[at + 1];
   const newer = keys[at - 1];
+  useKeys({
+    "[": () => {
+      if (older !== undefined) selectPeriod(older);
+    },
+    "]": () => {
+      if (newer !== undefined) selectPeriod(newer);
+    },
+  });
   const scope = groups.get(current) ?? [];
   const end = new Date(current + "T00:00:00Z");
   if (period === "week") end.setUTCDate(end.getUTCDate() + 6);

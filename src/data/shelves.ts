@@ -49,7 +49,7 @@ export function toggle(shelf: Shelf, id: string) {
   const after = before < 0 ? 0 : -1;
   if (!place(shelf, id, after)) return;
   act(
-    (after < 0 ? "已移出" : "已加入") + BOOKS[shelf],
+    shelf === "read" ? (after < 0 ? "已標示為未讀" : "已標示為已讀") : (after < 0 ? "已移出" : "已加入") + BOOKS[shelf],
     () => {
       place(shelf, id, after);
     },

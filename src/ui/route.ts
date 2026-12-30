@@ -28,6 +28,15 @@ export function navigate(to: string, { replace = false } = {}): void {
   else history.pushState({ from }, "", shown);
   announce();
 }
+/** Change a set of filters and selection in a single history entry. */
+export function updateQuery(values: Record<string, string | null>) {
+  const url = here();
+  for (const [key, value] of Object.entries(values)) {
+    if (value == null || value === "") url.searchParams.delete(key);
+    else url.searchParams.set(key, value);
+  }
+  navigate(url.pathname + url.search, { replace: true });
+}
 const cameFrom = (to: string): boolean => {
   const step: unknown = history.state;
   return typeof step === "object" && step !== null && "from" in step && step.from === to;

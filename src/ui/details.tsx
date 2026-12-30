@@ -30,11 +30,12 @@ interface DetailsDialogProps {
   onClose: () => void;
   /** Classes for another width, such as "max-w-5xl". */
   className?: string;
+  closeLabel?: string;
   children: ReactNode;
 }
 
 /** Motion owns presence. The primitive owns the focus trap, Escape and modality. */
-export function DetailsDialog({ item, onClose, className, children }: DetailsDialogProps) {
+export function DetailsDialog({ item, onClose, className, children, closeLabel = "關閉" }: DetailsDialogProps) {
   const lastRef = useRef<string | null>(null);
   useEffect(() => {
     // The primitive would return focus only after the exit, and only to its own trigger.
@@ -96,9 +97,9 @@ export function DetailsDialog({ item, onClose, className, children }: DetailsDia
                 transition={enter}
               >
                 <FoldLayer>{children}</FoldLayer>
-                <Tip label="關閉">
+                <Tip label={closeLabel}>
                   <Dialog.Close
-                    aria-label="關閉"
+                    aria-label={closeLabel}
                     className={cn(TOOL_BUTTON, "absolute top-4 right-4 size-8 [&_svg]:size-4")}
                   >
                     <X aria-hidden />

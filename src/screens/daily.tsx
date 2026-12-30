@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  Link2,
   ExternalLink,
   PanelLeftClose,
   PanelLeftOpen,
@@ -13,7 +14,7 @@ import {
 import { useMemo, useEffect, useState, useRef } from "react";
 import { type Notes, type Day, type Story, score, number, textOf, categories } from "../data/types";
 import { type Shelves, toggle } from "../data/shelves";
-import { useParam } from "../ui/route";
+import { useParam, updateQuery } from "../ui/route";
 import { useGrowing } from "../ui/lists";
 import { useKeys } from "../ui/keys";
 import { useRemembered } from "../ui/remember";
@@ -21,22 +22,13 @@ import { copyAndTell } from "../ui/clipboard";
 import { type ListProps, LoadState } from "./compare";
 import { Weights } from "./weights";
 
-type Lang = "zh" | "en";
-const axisNames: Record<string, string> = {
-  研究價值: "Research value",
-  原創貢獻: "Originality",
-  方法嚴謹度: "Methodological rigor",
-  證據強度: "Evidence",
-  適用範圍: "Scope",
-  可重現性: "Reproducibility",
-  實作效益: "Practical impact",
-  表達品質: "Clarity",
-};
+import { type Lang, axisName, copyLink, reviewParts, say, stageOf, titleOf } from "../data/reading";
 interface Sample {
   paper: { id: string };
   axes: { label: string; weight: number }[];
   deep: Notes & { scores: number[] };
-  zh: Notes;
+  zh: Notes & { title_zh?: string };
+  translator?: string;
 }
 function validSample(input: unknown): input is Sample {
   const notes = (v: unknown): v is Notes =>
@@ -76,6 +68,7 @@ function validSample(input: unknown): input is Sample {
     ) &&
     "zh" in input &&
     notes(input.zh) &&
+    (!("title_zh" in input.zh) || typeof input.zh.title_zh === "string") &&
     "deep" in input &&
     notes(input.deep) &&
     "scores" in input.deep &&
@@ -103,10 +96,16 @@ function useSample(local: boolean) {
   }, [local]);
   return local ? sample : undefined;
 }
-function titleOf(s: Story, lang: Lang) {
-  return lang === "zh" ? (s.paper?.title_zh ?? s.title) : s.title;
+function sampleFor(s: Story, sample: Sample | undefined) {
+  return s.mode === "preview" &&
+    s.date === "2026-12-01" &&
+    s.paper &&
+    s.paper.score == null &&
+    s.paper.unrated_reason == null &&
+    sample?.paper.id === s.paper.id
+    ? sample
+    : undefined;
 }
-
 export function Daily({
   day,
   view,
@@ -118,20 +117,38 @@ export function Daily({
   failed,
   retry,
 }: ListProps & { day: Day; view: string; article: boolean; lang: Lang }) {
-  const t = (a: string, b: string) => (lang === "zh" ? a : b);
+  const t = say(lang);
   const [open, setOpen] = useParam("open");
   const [q] = useParam("q");
-  const [tab, setTab] = useState(article ? "article" : "all");
-  const [query, setQuery] = useState(view === "search" ? (q ?? "") : "");
-  const [topic, setTopic] = useState("");
-  const [unread, setUnread] = useState(false);
-  const [order, setOrder] = useState("default");
+  const [section] = useParam("tab");
+  const [filter] = useParam("filter");
+  const [category] = useParam("topic");
+  const [status] = useParam("unread");
+  const [sort] = useParam("order");
+  const tab = section ?? (article ? "article" : "all");
+  const query = view === "search" ? (q ?? "") : (filter ?? "");
+  const topic = category ?? "";
+  const unread = status === "1";
+  const order = sort ?? "default";
+  const fieldRef = useRef<HTMLInputElement>(null);
+  const choose = (id: string) => {
+    updateQuery({ topic: null, tab: id, open: null });
+  };
   const [hidden, hide] = useRemembered("daily.hide", false);
-  const sample = useSample(day.progress?.calendar === true);
-  const base = useMemo(
-    () => (view === "saved" ? stories.filter((s) => shelves.saved.includes(s.key)) : stories),
-    [stories, view, shelves.saved],
-  );
+  const sample = useSample(day.progress?.calendar === true && (view !== "papers" || day.date === "2026-12-01"));
+  const base = useMemo(() => {
+    const title = sample?.zh.title_zh?.trim() ?? "";
+    const entries =
+      title === ""
+        ? stories
+        : stories.map((s) => (s.paper && sampleFor(s, sample) ? { ...s, paper: { ...s.paper, title_zh: title } } : s));
+    if (view !== "saved") return entries;
+    const byKey = new Map(entries.map((s) => [s.key, s]));
+    return shelves.saved.flatMap((k) => {
+      const s = byKey.get(k);
+      return s ? [s] : [];
+    });
+  }, [stories, view, shelves.saved, sample]);
   const papers = useMemo(() => base.filter((s) => s.paper).length, [base]);
   const group = useMemo(
     () => (tab === "all" ? base : base.filter((s) => (tab === "paper" ? s.paper : s.article))),
@@ -157,12 +174,27 @@ export function Daily({
     filtered.findIndex((s) => s.key === open),
   );
   const item = filtered[at];
+  const adjust = (values: Record<string, string | null>) => {
+    updateQuery({ ...values, open: item?.key ?? open });
+  };
+  const reset = () => {
+    adjust({ q: null, filter: null, topic: null, tab: "all", unread: null, order: null });
+  };
+  const setUnread = (v: boolean) => {
+    adjust({ unread: v ? "1" : null });
+  };
   const { count, end } = useGrowing(filtered.length - at, place);
   const { count: above, end: begin } = useGrowing(at, place);
   const start = Math.max(0, at - above);
+  const shownCount = group.reduce((n, s) => (seen.has(s.key) ? n + 1 : n), 0);
   const activeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    activeRef.current?.scrollIntoView({ block: "nearest" });
+    const node = activeRef.current;
+    if (!node?.parentElement) return;
+    const row = node.getBoundingClientRect();
+    const list = node.parentElement.getBoundingClientRect();
+    if (row.top < list.top) node.parentElement.scrollTop += row.top - list.top;
+    else if (row.bottom > list.bottom) node.parentElement.scrollTop += row.bottom - list.bottom;
   }, [item, hidden, at]);
   const step = (dir: number) => {
     const next = filtered[at + dir];
@@ -179,8 +211,39 @@ export function Daily({
     k: prev,
     arrowdown: next,
     arrowup: prev,
-    b: () => {
+    s: () => {
       if (item) toggle("saved", item.key);
+    },
+    m: () => {
+      if (item) toggle("read", item.key);
+    },
+    o: () => {
+      if (item) window.open(item.url, "_blank", "noopener,noreferrer");
+    },
+    p: () => {
+      if (item?.paper) window.open(item.paper.pdf_url, "_blank", "noopener,noreferrer");
+    },
+    f: () => {
+      hide(!hidden);
+    },
+    u: () => {
+      setUnread(!unread);
+    },
+    "1": () => {
+      choose("all");
+    },
+    "2": () => {
+      choose("paper");
+    },
+    "3": () => {
+      choose("article");
+    },
+    "/": () => {
+      if (hidden) hide(false);
+      requestAnimationFrame(() => {
+        fieldRef.current?.focus();
+        fieldRef.current?.select();
+      });
     },
   });
   return (
@@ -201,9 +264,7 @@ export function Daily({
                   type="button"
                   aria-pressed={tab === id}
                   onClick={() => {
-                    setTopic("");
-                    setTab(id);
-                    setOpen(null);
+                    choose(id);
                   }}
                 >
                   {label} <span>{number(n)}</span>
@@ -217,10 +278,13 @@ export function Daily({
                   type="search"
                   aria-label={t("篩選清單", "Filter list")}
                   placeholder={t("篩選標題、作者、主題", "Filter title, author, topic")}
+                  ref={fieldRef}
                   value={query}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") e.currentTarget.blur();
+                  }}
                   onChange={(e) => {
-                    if (query !== "" && item && item.key !== open) setOpen(item.key);
-                    setQuery(e.target.value);
+                    adjust({ [view === "search" ? "q" : "filter"]: e.target.value });
                   }}
                 />
               </label>
@@ -228,7 +292,7 @@ export function Daily({
                 aria-label={t("篩選主題", "Filter topic")}
                 value={topic}
                 onChange={(e) => {
-                  setTopic(e.target.value);
+                  adjust({ topic: e.target.value });
                 }}
               >
                 <option value="">
@@ -252,13 +316,19 @@ export function Daily({
               </label>
               <span>
                 {number(filtered.length)} / {number(group.length)}
+                {shownCount > 0 && (
+                  <small>
+                    {" "}
+                    · {t("已讀", "Read")} {number(shownCount)}
+                  </small>
+                )}
               </span>
               <label className="push">
                 {t("排序", "Sort")}{" "}
                 <select
                   value={order}
                   onChange={(e) => {
-                    setOrder(e.target.value);
+                    adjust({ order: e.target.value });
                   }}
                 >
                   <option value="default">{t("原始排序", "Default")}</option>
@@ -268,7 +338,7 @@ export function Daily({
               </label>
             </div>
           </div>
-          <LoadState pending={pending} failed={failed} retry={retry} />
+          <LoadState lang={lang} pending={pending} failed={failed} retry={retry} />
           <div className="story-list">
             {start > 0 && <div ref={begin} />}
             {filtered.slice(start, at + count).map((s, offset) => {
@@ -291,7 +361,9 @@ export function Daily({
                   <span>
                     <strong>{titleOf(s, lang)}</strong>
                     <em>
-                      {lang === "zh" && p?.title_zh != null ? s.title : (p?.authors.join(", ") ?? s.article?.published)}
+                      {lang === "zh" && p?.title_zh != null
+                        ? s.title
+                        : (p?.authors.join(", ") ?? s.article?.published.replace("T", " ").slice(0, 16))}
                     </em>
                     <small>
                       {p?.score != null && (
@@ -322,6 +394,11 @@ export function Daily({
             {hidden ? <PanelLeftOpen /> : <PanelLeftClose />}
             {hidden ? t("展開清單", "Show list") : t("收起清單", "Hide list")}
           </button>
+          {shelves.compare.length > 0 && view !== "saved" && (
+            <a href={"#/compare/" + (item?.date ?? day.date)}>
+              {t("查看比較", "View comparison")} ({shelves.compare.length})
+            </a>
+          )}
           <span className="push">
             {item ? number(at + 1) : 0} / {number(filtered.length)}
           </span>
@@ -333,23 +410,20 @@ export function Daily({
           </button>
         </div>
         {item ? (
-          <Reading
-            story={item}
-            key={item.key}
-            lang={lang}
-            shelves={shelves}
-            sample={
-              item.mode === "preview" &&
-              item.date === "2026-12-01" &&
-              item.paper?.score == null &&
-              item.paper?.unrated_reason == null &&
-              sample?.paper.id === item.paper?.id
-                ? sample
-                : undefined
-            }
-          />
+          <Reading story={item} key={item.key} lang={lang} shelves={shelves} sample={sampleFor(item, sample)} />
         ) : (
-          <div className="empty">{pending > 0 ? t("讀取中", "Loading") : t("沒有符合條件的內容", "No matches")}</div>
+          <div className="empty">
+            {pending > 0
+              ? t("讀取中", "Loading")
+              : view === "saved" && base.length === 0
+                ? t("尚未收藏。按 S 或「收藏」儲存論文與文章。", "Press S or Save to keep a paper or article here.")
+                : t("沒有符合條件的內容", "No matches")}
+            {pending === 0 && base.length > 0 && (
+              <button type="button" className="clear-filters" onClick={reset}>
+                {t("清除篩選", "Reset filters")}
+              </button>
+            )}
+          </div>
         )}
       </section>
     </div>
@@ -367,16 +441,28 @@ export function Reading({
   shelves: Shelves;
   sample?: Sample | undefined;
 }) {
-  const t = (a: string, b: string) => (lang === "zh" ? a : b);
+  const t = say(lang);
   const p = s.paper;
   const a = s.article;
   const read = shelves.read.includes(s.key);
   const saved = shelves.saved.includes(s.key);
+  const titleZh = p?.title_zh;
   const notes = sample ? (lang === "zh" ? sample.zh : sample.deep) : lang === "en" ? p?.en : undefined;
-  const axisLabel = (name: string) => (lang === "en" ? (axisNames[name] ?? name) : name);
+  const axisLabel = (name: string) => axisName(name, lang);
+  const [both, setBoth] = useState(false);
+  const alternate =
+    (lang === "zh"
+      ? (sample?.deep.summary ?? p?.en?.summary)
+      : (sample?.zh.summary ?? (p?.en ? s.summary : undefined))) ?? "";
+  useKeys({
+    e: () => {
+      if (alternate && !a) setBoth(!both);
+    },
+  });
   const axes = sample
     ? sample.axes.map((axis, i) => ({ ...axis, score: sample.deep.scores[i], comment: notes?.comments[i] }))
     : p?.axes;
+  const hasComments = axes?.some((x, i) => (notes?.comments[i] ?? x.comment ?? "").trim() !== "") === true;
   return (
     <article className="reading">
       <div className="row faint">
@@ -394,18 +480,25 @@ export function Reading({
             <span className="arxiv">arXiv</span>
             <a href={s.url} target="_blank" rel="noreferrer">
               {p.id}
+              {p.version > 0 ? "v" + String(p.version) : ""}
             </a>
           </>
         )}
-        {a?.source} · {a?.published ?? s.date}
+        {a?.source} · {a?.published.replace("T", " ").slice(0, 16) ?? s.date}
+        {p?.score != null && <span>· {stageOf(s, lang)}</span>}
         {sample && (
           <span className="push">
-            {t("Codex 單篇機制測試，不計入排名", "Codex single-paper test · Excluded from ranking")}
+            {sample.translator === "dot"
+              ? t(
+                  "Codex 單篇測試 · dot 翻譯 · 不計排名",
+                  "Codex single-paper test · Translated by dot · Excluded from ranking",
+                )
+              : t("Codex 單篇機制測試，不計入排名", "Codex single-paper test · Excluded from ranking")}
           </span>
         )}
       </div>
-      <h2>{titleOf(s, lang)}</h2>
-      {lang === "zh" && p?.title_zh != null && <p>{s.title}</p>}
+      <h2>{lang === "zh" ? (titleZh ?? s.title) : s.title}</h2>
+      {lang === "zh" && titleZh != null && <p>{s.title}</p>}
       <div className="row links">
         <a href={s.url} className="primary" target="_blank" rel="noreferrer">
           {p ? t("開啟 arXiv", "Open arXiv") : t("開啟原文", "Read article")}
@@ -472,20 +565,57 @@ export function Reading({
                 toggle("compare", s.key);
               }}
             >
-              {t("比較", "Compare")}
+              {shelves.compare.includes(s.key) ? t("移出比較", "Remove") : t("比較", "Compare")}
             </button>
           </>
         )}
-        {shelves.compare.length > 0 && (
-          <a href={"#/compare/" + s.date}>
-            {t("查看比較", "View comparison")} ({shelves.compare.length})
-          </a>
-        )}
+        <button
+          type="button"
+          title={t("複製日報連結", "Copy daily link")}
+          onClick={() => {
+            copyLink(s, lang);
+          }}
+        >
+          <Link2 />
+        </button>
       </div>
+      {a && (s.summary ?? "").trim() === "" && (
+        <p className="faint">
+          {t("來源未提供摘要，可開啟原文閱讀。", "This feed did not include a summary. Open the article to read it.")}
+        </p>
+      )}
       {p?.unrated_reason != null && (
         <p>
           {t("未評原因", "Unrated")} · {p.unrated_reason}
         </p>
+      )}
+      {p?.score != null && p.rank != null && (
+        <div className="row score-line">
+          <span>{t("加權總分", "Weighted score")}</span>
+          <b>{score(p.score)}</b>
+          <span>/ 100</span>
+          {p.initial_rank != null &&
+            p.initial_score != null &&
+            (p.initial_rank !== p.rank || p.initial_score !== p.score) && (
+              <span className="faint">
+                {t("初評", "Initial")} #{p.initial_rank} · {score(p.initial_score)} → #{p.rank}
+              </span>
+            )}
+          {p.breakdown && p.breakdown.length > 0 && (
+            <button
+              type="button"
+              className="rim push"
+              onClick={(e) => {
+                e.currentTarget
+                  .closest("article")
+                  ?.querySelector(".score-sources")
+                  ?.scrollIntoView({ block: "start", behavior: "smooth" });
+              }}
+            >
+              {t("查看加權依據", "See score sources")}
+            </button>
+          )}
+        </div>
       )}
       {axes && axes.length > 0 && (
         <>
@@ -500,38 +630,50 @@ export function Reading({
               </div>
             ))}
           </div>
-          <h3>{t("各項評語", "Review")}</h3>
-          <div className="axes">
-            {axes.map((x, i) => (
-              <div key={x.label}>
-                <div className="row">
-                  <strong>{axisLabel(x.label)}</strong>
-                  <span className="faint">{x.weight}%</span>
-                  <b className="push">{x.score}</b>
-                </div>
-                <p>{notes?.comments[i] ?? x.comment}</p>
+          {hasComments && (
+            <>
+              <h3>{t("各項評語", "Review")}</h3>
+              <div className="axes">
+                {axes.map((x, i) => (
+                  <div key={x.label}>
+                    <div className="row">
+                      <strong>{axisLabel(x.label)}</strong>
+                      <span className="faint">{x.weight}%</span>
+                      <b className="push">{x.score}</b>
+                    </div>
+                    <p>{notes?.comments[i] ?? x.comment}</p>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </>
+          )}
         </>
       )}
-      {(
-        [
-          ["insight", "心得", "Insights"],
-          ["overview", "概論", "Overview"],
-          ["details", "細論", "Details"],
-          ["summary", p ? "新摘要" : "摘要", "Summary"],
-        ] as const
-      ).map(([key, zh, en]) => {
+      {reviewParts.map(([key, zh, en]) => {
         const content = notes?.[key] ?? (key === "summary" ? s.summary : p?.[key]);
         return content != null && content !== "" ? (
           <section key={key}>
-            <h3>{t(zh, en)}</h3>
+            <h3 className="row">
+              {a ? t("摘要", "Summary") : t(zh, en)}
+              {key === "summary" && alternate && !a && (
+                <button
+                  type="button"
+                  className="push rim"
+                  aria-expanded={both}
+                  onClick={() => {
+                    setBoth(!both);
+                  }}
+                >
+                  {both ? t("收起對照", "Hide Chinese") : t("英文對照", "Show Chinese")}
+                </button>
+              )}
+            </h3>
             <p>{content}</p>
+            {both && key === "summary" && !a && <p className="alternate">{alternate}</p>}
           </section>
         ) : null;
       })}
-      {p?.breakdown && p.breakdown.length > 0 && <Weights items={p.breakdown} />}
+      {p?.breakdown && p.breakdown.length > 0 && <Weights items={p.breakdown} lang={lang} />}
       {p && (
         <>
           <h3>{t("原始摘要", "Abstract")}</h3>

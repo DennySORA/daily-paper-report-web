@@ -35,7 +35,22 @@ function NoticeBody({ notice }: { notice: Notice }) {
 const STAY = 7000;
 
 /** Success and info leave by themselves, and a line shows the time left. The pointer on the card holds it. */
-function NoticeCard({ notice }: { notice: Notice }) {
+const enNotice: Record<string, string> = {
+  已移出收藏: "Removed from saved items",
+  已加入收藏: "Saved",
+  已加入比較: "Added to comparison",
+  已移出比較: "Removed from comparison",
+  已標示為已讀: "Marked as read",
+  已標示為未讀: "Marked as unread",
+  "瀏覽器無法儲存，原本的內容已保留": "Could not save. Your previous items are unchanged.",
+  瀏覽器不讓這一頁複製: "Clipboard unavailable",
+  "無法更新，仍顯示先前的日報": "Unable to refresh. Showing the last available report.",
+  重試: "Retry",
+  復原: "Undo",
+};
+function NoticeCard({ notice, english }: { notice: Notice; english: boolean }) {
+  const close = english ? "Dismiss" : "關閉通知";
+  const title = english ? (enNotice[notice.title] ?? notice.title) : notice.title;
   const [held, setHeld] = useState(false);
   const leftRef = useRef(STAY);
   const stays = notice.tone === "warning" || notice.tone === "danger";
@@ -65,7 +80,7 @@ function NoticeCard({ notice }: { notice: Notice }) {
       }}
       className="pointer-events-auto relative flex items-center gap-2.5 overflow-hidden rounded-xl border border-white/8 material-popover px-3 py-2.5 in-data-scroll-locked:bg-overlay in-data-scroll-locked:backdrop-blur-none"
     >
-      <NoticeBody notice={notice} />
+      <NoticeBody notice={{ ...notice, title }} />
       {notice.action && (
         <button
           type="button"
@@ -74,14 +89,14 @@ function NoticeCard({ notice }: { notice: Notice }) {
           }}
           className="h-7 shrink-0 pressable rounded-md border border-action/40 bg-action/15 px-2.5 text-caption font-medium text-action-fg hover:bg-action/30 hover:text-fg"
         >
-          {notice.action.label}
+          {english ? (enNotice[notice.action.label] ?? notice.action.label) : notice.action.label}
         </button>
       )}
-      <Tip label="關閉通知">
+      <Tip label={close}>
         <button
           type="button"
           className={TOOL_BUTTON}
-          aria-label={`關閉通知 ${notice.title}`}
+          aria-label={`${close} ${title}`}
           onClick={() => {
             dismiss(notice.id);
           }}
@@ -104,18 +119,18 @@ function NoticeCard({ notice }: { notice: Notice }) {
  * Lies above dialogs, because a result often arrives while one is open. An open dialog locks the page,
  * and the cards turn solid then. aria-live keeps them readable behind the dialog's modality.
  */
-export function NoticeStack() {
+export function NoticeStack({ english = false }: { english?: boolean } = {}) {
   const { shown } = useNotices();
   return (
     <div
       data-notices
       role="status"
       aria-live="polite"
-      className="pointer-events-none absolute top-19 right-5 z-60 grid w-96 gap-2"
+      className="pointer-events-none absolute right-5 bottom-9 z-60 grid w-96 gap-2"
     >
       <AnimatePresence mode="popLayout" initial={false}>
         {shown.map((notice) => (
-          <NoticeCard key={notice.id} notice={notice} />
+          <NoticeCard key={notice.id} notice={notice} english={english} />
         ))}
       </AnimatePresence>
     </div>
