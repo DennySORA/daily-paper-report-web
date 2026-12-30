@@ -22,6 +22,8 @@ import { Panel } from "../ui/layout";
 import { buttonLook, cn } from "../ui/look";
 import { address } from "../ui/route";
 
+import { Byline, Weights } from "./weights";
+
 interface ItemProps {
   story: Story;
   shelves: Shelves;
@@ -124,7 +126,7 @@ export function Scores({ paper }: { paper: Paper }) {
 }
 
 export function RankChange({ paper: p }: { paper: Paper }) {
-  if (p.initial_rank === undefined || p.rank === undefined || p.rank === p.initial_rank) return null;
+  if (p.initial_rank == null || p.rank == null || p.rank === p.initial_rank) return null;
   const up = p.rank < p.initial_rank;
   const Arrow = up ? ArrowUpRight : ArrowDownRight;
   return (
@@ -152,7 +154,15 @@ export function Facts({ story, shelves, open, href }: ItemProps & { open: boolea
         <div className="grid gap-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={story.mode.endsWith("preview") ? "warning" : "info"}>
-              {p ? label[story.mode] : story.date}
+              {p
+                ? p.score == null
+                  ? p.unrated_reason != null
+                    ? "未評"
+                    : "待評"
+                  : p.breakdown?.length === 0
+                    ? "僅模型初評"
+                    : label[story.mode]
+                : story.date}
             </Badge>
             {p && (
               <span className="machine text-caption text-fg-secondary">
@@ -168,24 +178,31 @@ export function Facts({ story, shelves, open, href }: ItemProps & { open: boolea
           )}
           <SourceLinks story={story} />
         </div>
-        {p?.score !== undefined && (
+        {p?.unrated_reason != null && <div className="text-body text-warning">{p.unrated_reason}</div>}
+        {p?.score != null && (
           <div className="grid gap-4">
             <div className="flex flex-wrap items-center justify-evenly gap-3">
-              <Gauge label="加權分數" value={p.score / 100} text={score(p.score)} />
+              <Gauge
+                label={p.breakdown?.length === 0 ? "模型分數" : "加權分數"}
+                value={p.score / 100}
+                text={score(p.score)}
+              />
               <div className="grid gap-1 text-data">
                 <span className="text-fg-secondary">當日排名</span>
                 <div className="flex items-center gap-1.5 font-semibold">
                   <span className="machine text-metric">#{p.rank}</span>
                   <RankChange paper={p} />
                 </div>
-                {story.mode.startsWith("deep") && p.initial_rank !== undefined && (
+                {story.mode.startsWith("deep") && p.initial_rank != null && (
                   <span className="text-fg-secondary">初評 #{p.initial_rank}</span>
                 )}
-                {story.mode.startsWith("deep") && p.initial_score !== undefined && (
+                {story.mode.startsWith("deep") && p.initial_score != null && (
                   <span className="machine text-fg-secondary">{score(p.initial_score)} 分</span>
                 )}
               </div>
             </div>
+            {p.breakdown && p.breakdown.length > 0 && <Weights items={p.breakdown} />}
+            <h3 className="m-0 text-data font-semibold">模型各項評分</h3>
             <Scores paper={p} />
           </div>
         )}
@@ -199,28 +216,7 @@ export function Facts({ story, shelves, open, href }: ItemProps & { open: boolea
         )}
         {p && (
           <>
-            <section className="grid gap-2">
-              <h3 className="m-0 text-data font-semibold">研究領域</h3>
-              <div className="flex flex-wrap gap-1">
-                {p.categories.map((c) => (
-                  <Badge key={c} tone="entity">
-                    {c}
-                  </Badge>
-                ))}
-              </div>
-            </section>
-            <section className="grid gap-1">
-              <h3 className="m-0 text-data font-semibold">機構與學校</h3>
-              <div className="text-body wrap-anywhere text-fg-secondary">
-                {p.affiliations && p.affiliations.length > 0 ? p.affiliations.join(" · ") : "尚無可確認的機構"}
-              </div>
-            </section>
-            <section className="grid gap-1">
-              <h3 className="m-0 text-data font-semibold">
-                作者 <span className="machine text-fg-tertiary">{number(p.authors.length)}</span>
-              </h3>
-              <div className="text-body wrap-anywhere text-fg-secondary">{p.authors.join(" · ")}</div>
-            </section>
+            <Byline paper={p} />
             <Button
               size="sm"
               icon={Quote}
@@ -283,12 +279,13 @@ export function Reader({ story }: { story: Story }) {
         <header className="grid gap-3">
           <div className="flex flex-wrap items-center gap-2 text-data text-fg-secondary">
             <time>{story.date}</time>
-            {p?.rank !== undefined && <Badge tone="info">第 {p.rank} 名</Badge>}
+            {p?.rank != null && <Badge tone="info">第 {p.rank} 名</Badge>}
             <span>{story.article?.source ?? p?.categories.join(" · ")}</span>
           </div>
           <h2 className="m-0 text-title font-semibold">{story.title}</h2>
         </header>
-        {story.mode === "deep-preview" && p && (p.insight ?? "") === "" && (
+        <Passage title="未評原因" text={p?.unrated_reason ?? undefined} />
+        {story.mode === "deep-preview" && p?.score != null && (p.insight ?? "") === "" && (
           <p className="text-body text-warning">全文分數已凍結，中文導讀翻譯中。</p>
         )}
         <Passage title={p ? "新摘要" : "文章摘要"} text={story.summary} />
@@ -303,6 +300,7 @@ export function Reader({ story }: { story: Story }) {
             ))}
           </section>
         )}
+        {p?.breakdown && p.breakdown.length > 0 && <Weights items={p.breakdown} />}
         <Passage title="原文摘要" text={p?.abstract} />
 
         {story.article && (story.summary ?? "") === "" && (

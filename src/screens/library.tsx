@@ -31,6 +31,12 @@ interface LibraryProps extends ListProps {
 const positions = new Map<string, number>();
 const exact = (s: Story) => s.paper?.score ?? -1;
 const change = (s: Story) => (s.paper?.initial_rank ?? 0) - (s.paper?.rank ?? 0);
+function dimension(s: Story, label: string | undefined) {
+  if (label === undefined) return;
+  return (
+    s.paper?.breakdown?.find((x) => x.label === label)?.score ?? s.paper?.axes?.find((x) => x.label === label)?.score
+  );
+}
 const byTitle = new Intl.Collator("zh-Hant");
 const sorts = [
   { id: "default", label: "公告順序" },
@@ -98,12 +104,12 @@ function Summary({
   read: boolean;
 }) {
   const p = s.paper;
-  const subscore = p?.axes?.find((a) => a.label === custom)?.score;
-  const excerpt = (s.summary ?? "") || p?.abstract;
+  const subscore = dimension(s, custom);
+  const excerpt = p?.unrated_reason ?? ((s.summary ?? "") || p?.abstract);
   const authors = p?.authors.join(", ");
   return (
     <>
-      {p?.rank !== undefined && (
+      {p?.rank != null && (
         <span className="grid w-11 justify-items-center gap-0.5 self-start">
           <span
             className={cn("machine text-metric font-semibold", p.rank <= 3 ? "text-brand-cyan" : "text-fg-secondary")}
@@ -112,6 +118,9 @@ function Summary({
           </span>
           <RankChange paper={p} />
         </span>
+      )}
+      {p && p.score == null && (p.unrated_reason != null || s.mode !== "preview") && (
+        <span className="w-11 text-center text-data text-warning">{p.unrated_reason == null ? "待評" : "未評"}</span>
       )}
       <span className="grid min-w-0 flex-1 gap-1.5">
         <span className="flex min-w-0 items-center gap-2 text-caption">
@@ -158,7 +167,7 @@ function Summary({
           <span className="line-clamp-2 text-reading wrap-anywhere text-fg-secondary">{excerpt}</span>
         )}
       </span>
-      {p?.score !== undefined ? (
+      {p?.score != null ? (
         <span className="machine w-16 shrink-0 self-start text-right text-metric font-semibold text-brand-cyan">
           {score(p.score)}
           {subscore !== undefined && <span className="block text-caption text-entity">{score(subscore)} 分</span>}
@@ -198,10 +207,14 @@ export function Library({ day, days, scope, stories, shelves, title, view, pendi
   const [opened, setOpen] = useParam("open");
   const [q] = useParam("q");
   const [tags] = useParam("tags");
-  const [read, setRead] = useChoice("state", ["all", "unread", "read", "saved"] as const);
+  const [read, setRead] = useChoice("state", ["all", "unread", "read", "saved", "unrated", "pending"] as const);
   const [requested] = useParam("order");
   const rated = useMemo(() => stories.find((s) => (s.paper?.axes?.length ?? 0) > 0)?.paper?.axes, [stories]);
-  const custom = rated?.find((a) => a.label === requested)?.label;
+  const factors = useMemo(
+    () => stories.find((s) => (s.paper?.breakdown?.length ?? 0) > 0)?.paper?.breakdown,
+    [stories],
+  );
+  const custom = factors?.find((a) => a.label === requested)?.label ?? rated?.find((a) => a.label === requested)?.label;
   const sort = custom ?? sorts.find((o) => requested === o.id)?.id ?? "default";
   const [style, setStyle] = useRemembered<"cards" | "rows">("digest.style", "cards");
   const saved = view === "saved";
@@ -226,7 +239,9 @@ export function Library({ day, days, scope, stories, shelves, title, view, pendi
         s.key !== opened &&
         ((read === "unread" && readSet.has(s.key)) ||
           (read === "read" && !readSet.has(s.key)) ||
-          (read === "saved" && !savedSet.has(s.key)))
+          (read === "saved" && !savedSet.has(s.key)) ||
+          (read === "unrated" && s.paper?.unrated_reason == null) ||
+          (read === "pending" && (!s.paper || s.paper.score != null || s.paper.unrated_reason != null)))
       )
         return false;
       if (words.length === 0) return true;
@@ -241,13 +256,15 @@ export function Library({ day, days, scope, stories, shelves, title, view, pendi
     if (sort === "score" || (sort === "default" && period)) rows.sort((a, b) => exact(b) - exact(a));
     if (sort === "rise") rows.sort((a, b) => change(b) - change(a));
     if (custom !== undefined) {
-      const dimension = (s: Story) => s.paper?.axes?.find((a) => a.label === custom)?.score ?? -1;
-      rows.sort((a, b) => dimension(b) - dimension(a) || exact(b) - exact(a));
+      rows.sort((a, b) => (dimension(b, custom) ?? -1) - (dimension(a, custom) ?? -1) || exact(b) - exact(a));
     }
     if (sort === "title") rows.sort((a, b) => byTitle.compare(a.title, b.title));
+    if (view === "papers" || period)
+      rows.sort((a, b) => Number(a.paper?.unrated_reason != null) - Number(b.paper?.unrated_reason != null));
     return rows.map((s) => s.key);
-  }, [sort, found, filter, period, custom]);
-  const [current, rest] = useCurrent(ids);
+  }, [sort, found, filter, period, custom, view]);
+  const place = JSON.stringify([day.date, view, q, tags, read, sort, style]);
+  const [current, rest] = useCurrent(ids, place);
   const watch = useInspection(rest);
   const inspected = active ?? (current !== null ? look.get(current) : undefined);
   const order = useSortable(
@@ -265,7 +282,6 @@ export function Library({ day, days, scope, stories, shelves, title, view, pendi
     },
     opened === null,
   );
-  const place = JSON.stringify([day.date, view, q, tags, read, sort, style]);
   const { count, end } = useGrowing(ids.length, place);
   const restore = useCallback(
     (box: HTMLDivElement | null) => {
@@ -283,7 +299,7 @@ export function Library({ day, days, scope, stories, shelves, title, view, pendi
     number(ids.length) +
     " 篇" +
     (saved ? " · 僅存於此瀏覽器" : "");
-  const ranked = input.some((s) => s.paper?.score !== undefined);
+  const ranked = input.some((s) => s.paper?.score != null);
   const adjusted = input.some((s) => s.mode.startsWith("deep"));
   const ordering: { id: string; label: string }[] = sorts
     .filter(
@@ -305,13 +321,14 @@ export function Library({ day, days, scope, stories, shelves, title, view, pendi
                 : "公告順序"
           : opt.label,
     }));
+  if (ranked && factors) for (const f of factors) ordering.push({ id: f.label, label: "依" + f.label });
   if (ranked && rated) for (const axis of rated) ordering.push({ id: axis.label, label: "依" + axis.label });
   return (
     <Page title={title} note={note} actions={daily || period ? <Dates day={day} days={days} view={view} /> : undefined}>
       <Split
         name="papers.details"
         label="詳細資訊"
-        size={312}
+        size={344}
         min={268}
         max={468}
         rest={630}
@@ -352,6 +369,15 @@ export function Library({ day, days, scope, stories, shelves, title, view, pendi
                       { id: "unread", label: "未讀" },
                       { id: "read", label: "已讀" },
                       { id: "saved", label: "已收藏" },
+                      ...(read === "unrated" || input.some((s) => s.paper?.unrated_reason != null)
+                        ? ([{ id: "unrated", label: "未評" }] as const)
+                        : []),
+                      ...(read === "pending" ||
+                      input.some(
+                        (s) => s.paper !== undefined && s.paper.score == null && s.paper.unrated_reason == null,
+                      )
+                        ? ([{ id: "pending", label: "待評" }] as const)
+                        : []),
                     ] as const
                   }
                   value={read}

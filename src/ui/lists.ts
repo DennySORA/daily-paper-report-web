@@ -59,10 +59,12 @@ export function useSelection(ids: readonly string[], active = true) {
  * The one item whose details stand beside the list. It stays while the list changes around it, and the first item takes
  * over when it is gone. Give `setCurrent` to TileGrid or DataTable as `onInspect`.
  */
-export function useCurrent(ids: readonly string[]): [string | null, (id: string) => void] {
+export function useCurrent(ids: readonly string[], place = ""): [string | null, (id: string) => void] {
   const [last, setLast] = useState<string | null>(null);
-  const current = last !== null && ids.includes(last) ? last : (ids[0] ?? null);
+  const [previous, setPrevious] = useState(place);
+  const current = previous === place && last !== null && ids.includes(last) ? last : (ids[0] ?? null);
   // A newer item may arrive above it, so what the owner reads is held, not worked out again.
+  if (previous !== place) setPrevious(place);
   if (current !== last) setLast(current);
   return [current, setLast];
 }

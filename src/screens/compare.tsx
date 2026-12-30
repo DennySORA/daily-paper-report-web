@@ -7,6 +7,8 @@ import { buttonLook, cn } from "../ui/look";
 import { EmptyState, SkeletonRows } from "../ui/states";
 import { Scores, Tools } from "./reader";
 
+import { Weights } from "./weights";
+
 export interface ListProps {
   stories: Story[];
   shelves: Shelves;
@@ -43,6 +45,7 @@ export function Compare({ stories, shelves, pending, failed, retry }: ListProps)
   }, [stories, shelves.compare]);
   const axes = [...new Set(chosen.flatMap((s) => s.paper?.axes?.map((a) => a.label) ?? []))];
   const sections: [string, (s: Story) => string | undefined][] = [
+    ["未評原因", (s) => s.paper?.unrated_reason ?? undefined],
     ["新摘要", (s) => s.summary],
     ["心得", (s) => s.paper?.insight],
     ["概論", (s) => s.paper?.overview],
@@ -93,8 +96,9 @@ export function Compare({ stories, shelves, pending, failed, retry }: ListProps)
                       className="sticky top-0 z-10 border-b border-l border-line bg-surface px-5 py-3 align-top"
                     >
                       <div className="mb-1 flex items-center gap-2 text-data font-normal text-fg-tertiary">
-                        {s.date} · {label[s.mode]}
-                        {s.paper?.score !== undefined && (
+                        {s.date} ·{" "}
+                        {s.paper?.score == null ? (s.paper?.unrated_reason != null ? "未評" : "待評") : label[s.mode]}
+                        {s.paper?.score != null && (
                           <span className="machine ml-auto text-brand-cyan">
                             #{s.paper.rank} · {score(s.paper.score)} 分
                           </span>
@@ -115,6 +119,20 @@ export function Compare({ stories, shelves, pending, failed, retry }: ListProps)
                 </tr>
               </thead>
               <tbody>
+                {chosen.some((s) => (s.paper?.breakdown?.length ?? 0) > 0) && (
+                  <tr>
+                    <th className="sticky left-0 border-b border-line bg-surface p-4 align-top text-body">加權依據</th>
+                    {chosen.map((s) => (
+                      <td key={s.key} className="border-b border-l border-line p-5 align-top">
+                        {s.paper?.breakdown && s.paper.breakdown.length > 0 ? (
+                          <Weights items={s.paper.breakdown} />
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                )}
                 {axes.length > 0 && (
                   <tr>
                     <th className="sticky left-0 border-b border-line bg-surface p-4 align-top text-body">各項評分</th>

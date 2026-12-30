@@ -2,12 +2,14 @@ export type Mode = "deep" | "abstract" | "preview" | "initial-preview" | "deep-p
 export interface Day {
   progress?: {
     stage: "collect" | "first" | "second" | "ready";
+    weighted?: boolean;
     initial?: number;
     unrated?: number;
     bylines?: number;
     translations?: number;
   };
   revision?: string;
+  comparison?: string;
   date: string;
   mode: Mode;
   papers: number;
@@ -21,6 +23,28 @@ export interface Axis {
   weight: number;
   comment?: string;
 }
+export interface Signal {
+  key: string;
+  label: string;
+  weight: number;
+  score: number;
+  points: number;
+  evidence: string[];
+}
+
+export function signals(value: unknown): value is Signal[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (s: Signal) =>
+        typeof s.key === "string" &&
+        typeof s.label === "string" &&
+        [s.weight, s.points, s.score].every(Number.isFinite) &&
+        strings(s.evidence),
+    )
+  );
+}
+
 export interface Paper {
   id: string;
   version: number;
@@ -30,11 +54,13 @@ export interface Paper {
   categories: string[];
   pdf_url: string;
   html_url?: string | null;
-  rank?: number;
-  score?: number;
-  initial_rank?: number;
-  initial_score?: number;
+  rank?: number | null;
+  score?: number | null;
+  initial_rank?: number | null;
+  initial_score?: number | null;
   axes?: Axis[];
+  breakdown?: Signal[];
+  unrated_reason?: string | null;
   insight?: string;
   overview?: string;
   details?: string;
@@ -111,12 +137,20 @@ function validDigest(data: unknown, day: Day): data is Digest {
         validUrl(p.url) &&
         validUrl(p.pdf_url) &&
         (p.html_url == null || validUrl(p.html_url)) &&
-        (day.mode === "preview" || (Number.isFinite(p.rank) && Number.isFinite(p.score))) &&
-        (day.mode !== "deep" ||
-          (Array.isArray(p.axes) &&
-            p.axes.length > 0 &&
-            p.axes.every((a) => typeof a.comment === "string" && Number.isFinite(a.score)) &&
-            [p.insight, p.overview, p.details, p.summary].every((s) => typeof s === "string" && s.trim() !== ""))),
+        (p.breakdown === undefined || signals(p.breakdown)) &&
+        (Number.isFinite(p.rank) && Number.isFinite(p.score)
+          ? day.mode !== "deep" ||
+            (Array.isArray(p.axes) &&
+              p.axes.length > 0 &&
+              p.axes.every((a) => typeof a.comment === "string" && Number.isFinite(a.score)) &&
+              [p.insight, p.overview, p.details, p.summary].every((s) => typeof s === "string" && s.trim() !== ""))
+          : p.rank == null &&
+            p.score == null &&
+            p.initial_rank == null &&
+            p.initial_score == null &&
+            (p.breakdown?.length ?? 0) === 0 &&
+            (p.axes?.length ?? 0) === 0 &&
+            (typeof p.unrated_reason === "string" || day.mode === "preview" || day.mode === "initial-preview")),
     ) &&
     data.articles.every(
       (a: Digest["articles"][number]) =>
@@ -165,6 +199,8 @@ export function textOf(s: Story) {
     p?.abstract,
     p?.categories.join(" "),
     p?.id,
+    p?.unrated_reason,
+    p?.breakdown?.flatMap((s) => s.evidence).join(" "),
     p?.insight,
     p?.overview,
     p?.details,
