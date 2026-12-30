@@ -709,3 +709,20 @@
   color: var(--fg);
   font-size: 18px;
 }
+[data-prose] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+[data-prose] > p,
+.classic .reading [data-prose] > p {
+  white-space: pre-wrap;
+  margin: 0;
+}
+[data-prose] > p + p,
+.classic .reading [data-prose] > p + p {
+  margin-block-start: 0.9em;
+}
+.classic .axes [data-prose] {
+  margin-top: 4px;
+}

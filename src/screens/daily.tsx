@@ -1,3 +1,4 @@
+import { Paragraphs } from "./paragraphs";
 import {
   Bookmark,
   CheckCircle,
@@ -641,7 +642,7 @@ export function Reading({
                       <span className="faint">{x.weight}%</span>
                       <b className="push">{x.score}</b>
                     </div>
-                    <p>{notes?.comments[i] ?? x.comment}</p>
+                    <Paragraphs text={notes?.comments[i] ?? x.comment} />
                   </div>
                 ))}
               </div>
@@ -668,8 +669,12 @@ export function Reading({
                 </button>
               )}
             </h3>
-            <p>{content}</p>
-            {both && key === "summary" && !a && <p className="alternate">{alternate}</p>}
+            <Paragraphs text={content} />
+            {both && key === "summary" && !a && (
+              <div className="alternate">
+                <Paragraphs text={alternate} />
+              </div>
+            )}
           </section>
         ) : null;
       })}
@@ -677,7 +682,7 @@ export function Reading({
       {p && (
         <>
           <h3>{t("原始摘要", "Abstract")}</h3>
-          <p>{p.abstract}</p>
+          <Paragraphs text={p.abstract} />
           <h3>{t("作者", "Authors")}</h3>
           <p>{p.authors.join(", ")}</p>
           <h3>{t("機構", "Affiliations")}</h3>

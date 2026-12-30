@@ -1,3 +1,4 @@
+import { Paragraphs } from "./paragraphs";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -245,7 +246,9 @@ function Passage({ title, text }: { title: string; text: string | undefined }) {
   return (
     <section className="grid gap-3">
       <h3 className="m-0 text-section font-semibold text-brand-cyan">{title}</h3>
-      <p className="m-0 text-reading whitespace-pre-wrap text-fg">{text}</p>
+      <div className="text-reading text-fg">
+        <Paragraphs text={text} />
+      </div>
     </section>
   );
 }

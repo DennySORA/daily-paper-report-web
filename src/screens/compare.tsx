@@ -1,3 +1,4 @@
+import { Paragraphs } from "./paragraphs";
 import { ArrowLeft, Bookmark, ExternalLink, Link2, X } from "lucide-react";
 import { useMemo } from "react";
 import { toggle, type Shelves } from "../data/shelves";
@@ -184,7 +185,9 @@ export function Compare({
                   <tr key={name}>
                     <th scope="row">{name}</th>
                     {chosen.map((s) => (
-                      <td key={s.key}>{(value(s) ?? "") || "—"}</td>
+                      <td key={s.key}>
+                        <Paragraphs text={(value(s) ?? "") || "—"} />
+                      </td>
                     ))}
                   </tr>
                 ))}
