@@ -1,0 +1,177 @@
+export type Mode = "deep" | "abstract" | "preview" | "initial-preview" | "deep-preview";
+export interface Day {
+  progress?: {
+    stage: "collect" | "first" | "second" | "ready";
+    initial?: number;
+    unrated?: number;
+    bylines?: number;
+    translations?: number;
+  };
+  revision?: string;
+  date: string;
+  mode: Mode;
+  papers: number;
+  articles: number;
+  candidates: number;
+  reviewed: number;
+}
+export interface Axis {
+  label: string;
+  score: number;
+  weight: number;
+  comment?: string;
+}
+export interface Paper {
+  id: string;
+  version: number;
+  authors: string[];
+  affiliations?: string[];
+  abstract: string;
+  categories: string[];
+  pdf_url: string;
+  html_url?: string | null;
+  rank?: number;
+  score?: number;
+  initial_rank?: number;
+  initial_score?: number;
+  axes?: Axis[];
+  insight?: string;
+  overview?: string;
+  details?: string;
+}
+export interface Article {
+  source: string;
+  published: string;
+}
+interface Base {
+  title: string;
+  summary?: string;
+  url: string;
+}
+export interface Digest {
+  date: string;
+  mode: Mode;
+  papers: (Base & Paper)[];
+  articles: (Base & Article)[];
+}
+export interface Story extends Base {
+  key: string;
+  date: string;
+  mode: Mode;
+  paper?: Paper;
+  article?: Article;
+}
+
+const validUrl = (url: unknown) => typeof url === "string" && /^https?:\/\//iu.test(url);
+function strings(input: unknown) {
+  return Array.isArray(input) && input.every((s: unknown) => typeof s === "string");
+}
+function validIndex(days: unknown): days is Day[] {
+  return (
+    Array.isArray(days) &&
+    days.every(
+      (day: Day) =>
+        /^\d{4}-\d{2}-\d{2}$/u.test(day.date) &&
+        ["deep", "abstract", "preview", "initial-preview", "deep-preview"].includes(day.mode) &&
+        Number.isInteger(day.papers) &&
+        Number.isInteger(day.articles) &&
+        Number.isInteger(day.candidates) &&
+        Number.isInteger(day.reviewed),
+    )
+  );
+}
+export function parseIndex(value: unknown) {
+  if (value !== null && typeof value === "object" && "days" in value && validIndex(value.days)) {
+    return value.days.sort((a, b) => b.date.localeCompare(a.date));
+  }
+  throw new Error("日報清單格式不完整");
+}
+function validDigest(data: unknown, day: Day): data is Digest {
+  return (
+    data !== null &&
+    typeof data === "object" &&
+    "date" in data &&
+    data.date === day.date &&
+    "mode" in data &&
+    data.mode === day.mode &&
+    "papers" in data &&
+    Array.isArray(data.papers) &&
+    "articles" in data &&
+    Array.isArray(data.articles) &&
+    data.papers.length === day.papers &&
+    data.articles.length === day.articles &&
+    data.papers.every(
+      (p: Digest["papers"][number]) =>
+        typeof p.id === "string" &&
+        typeof p.title === "string" &&
+        typeof p.abstract === "string" &&
+        strings(p.authors) &&
+        strings(p.categories) &&
+        (p.affiliations === undefined || strings(p.affiliations)) &&
+        validUrl(p.url) &&
+        validUrl(p.pdf_url) &&
+        (p.html_url == null || validUrl(p.html_url)) &&
+        (day.mode === "preview" || (Number.isFinite(p.rank) && Number.isFinite(p.score))) &&
+        (day.mode !== "deep" ||
+          (Array.isArray(p.axes) &&
+            p.axes.length > 0 &&
+            p.axes.every((a) => typeof a.comment === "string" && Number.isFinite(a.score)) &&
+            [p.insight, p.overview, p.details, p.summary].every((s) => typeof s === "string" && s.trim() !== ""))),
+    ) &&
+    data.articles.every(
+      (a: Digest["articles"][number]) =>
+        typeof a.title === "string" &&
+        typeof a.source === "string" &&
+        typeof a.published === "string" &&
+        validUrl(a.url),
+    )
+  );
+}
+export function parseDay(data: unknown, day: Day): Story[] {
+  if (!validDigest(data, day)) throw new Error(day.date + " 的篇數或導讀欄位與清單不符");
+  const { date, mode } = data;
+  return [
+    ...data.papers.map((paper) => ({ ...paper, date, mode, key: date + "~" + paper.id, paper })),
+    ...data.articles.map((article) => ({ ...article, date, mode, key: date + "~" + article.url, article })),
+  ];
+}
+
+export const number = (n: number) => n.toLocaleString("zh-TW");
+export const score = (n: number) => n.toLocaleString("zh-TW", { maximumFractionDigits: 2 });
+export const weekDay = (day: string) => new Date(day + "T12:00:00").toLocaleDateString("zh-TW", { weekday: "short" });
+export const label = {
+  deep: "全文精選",
+  abstract: "摘要初選",
+  preview: "未評分預覽",
+  "initial-preview": "摘要初選預覽",
+  "deep-preview": "深讀翻譯中",
+};
+export const dayPath = (date: string, article = false) => (article ? "/articles/" : "/papers/") + date;
+export const linkTo = (story: Story) => dayPath(story.date, !!story.article) + "?open=" + encodeURIComponent(story.key);
+export const categories = (story: Story) => (story.article ? [story.article.source] : (story.paper?.categories ?? []));
+
+const textCache = new WeakMap<Story, string>();
+export function textOf(s: Story) {
+  const previous = textCache.get(s);
+  if (previous !== undefined) return previous;
+  const p = s.paper;
+  const result = [
+    s.title,
+    s.summary,
+    s.date,
+    s.article?.source,
+    p?.authors.join(" "),
+    p?.affiliations?.join(" "),
+    p?.abstract,
+    p?.categories.join(" "),
+    p?.id,
+    p?.insight,
+    p?.overview,
+    p?.details,
+    p?.axes?.map((a) => a.comment).join(" "),
+  ]
+    .join(" ")
+    .toLowerCase();
+  textCache.set(s, result);
+  return result;
+}

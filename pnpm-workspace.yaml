@@ -1,0 +1,8 @@
+packages: []
+strictDepBuilds: true
+allowBuilds:
+  unrs-resolver: false
+# Younger than a day when three was raised to r188 on 2026-12-22: type files only, no scripts.
+# The next raise of three removes these lines.
+minimumReleaseAgeExclude:
+  - "@types/three@0.188.0"

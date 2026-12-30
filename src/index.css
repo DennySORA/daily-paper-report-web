@@ -1,0 +1,1272 @@
+/*
+ * Aurora: the one token stylesheet of the project, for Tailwind CSS 4.
+ *
+ * This is the owner's own look, and it is the same in every product: the ground, the blue to violet
+ * accent, nearly opaque panels and the dim scene in the gaps between them. A product differs by its
+ * name and its content. Give it another accent only when the owner names one.
+ *
+ * Fixed dark. The initial HTML carries data-theme="aurora", and `dark:` is bound to it.
+ * Motion values live here only. CSS uses the tokens directly, and ui/motion.ts reads the same
+ * tokens for Motion.
+ *
+ * A new utility or scale is also registered with tailwind-merge in ui/look.ts. Without that,
+ * cn() silently drops one of two classes.
+ *
+ * Utilities outrank the component classes at the end of this file.
+ */
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="aurora"], [data-theme="aurora"] *));
+
+/* static: every token is always emitted, because scenes and canvases read them too. */
+@theme static {
+  /* Clear the default palette: undefined color classes emit nothing. */
+  --color-*: initial;
+  /* Only for low-alpha highlights and hairlines (border-white/10, bg-white/5). */
+  --color-white: #ffffff;
+  --color-black: #000000;
+
+  /* Surfaces: rail < canvas < sunken (inset) < surface (panels) < raised < overlay. */
+  --color-canvas: #070b14;
+  --color-rail: #050810;
+  --color-sunken: #04060c;
+  --color-surface: #0b1120;
+  /* The ground of every panel: nearly opaque. The content leads, and the scene stays in the gaps. */
+  --color-panel: rgb(9 14 27 / 0.96);
+  --color-raised: #121a2d;
+  --color-overlay: #172139;
+  --color-selection: #17284d;
+  --color-line-subtle: #162038;
+  --color-line: #222e4a;
+  --color-line-strong: #34446c;
+  --color-line-control: #6d7ca6;
+  --color-fg: #eef3ff;
+  --color-fg-secondary: #b5bfd9;
+  --color-fg-tertiary: #929ec0;
+  --color-fg-disabled: #5d6889;
+
+  /* The one light: four brand stops and a low-alpha brand ground. */
+  --color-brand-cyan: #49cfff;
+  --color-brand-blue: #3e89ff;
+  --color-brand-iris: #727dff;
+  --color-brand-violet: #ab7bff;
+
+  /* Action family: primary buttons use bg-action-gradient with white text. */
+  --color-action: #3a78f2;
+  --color-on-accent: #050912;
+  --color-action-fg: #8fb0ff;
+  --color-focus: #5fd6ff;
+
+  /* Semantic facts; always paired with an icon and a word. */
+  --color-info: #74c2ff;
+  --color-entity: #c3a3ff;
+  --color-file: #6cd8ca;
+  --color-success: #5bd69a;
+  --color-warning: #ebc07a;
+  --color-danger: #f48792;
+  --color-danger-fill: #f7a3ab;
+
+  /*
+   * Categories of data, in this fixed order, cool ones first. Data marks only. The same fact has the same color in
+   * every product: processor 1, graphics card 2, memory 3, disk 4, network cyan, download 1, upload 2, version A 1,
+   * version B 7.
+   */
+  --color-series-1: #4fb3ff;
+  --color-series-2: #ad8dff;
+  --color-series-3: #41d1c1;
+  --color-series-4: #f27fd2;
+  --color-series-5: #e6d25c;
+  --color-series-6: #62d79c;
+  --color-series-7: #ff9d57;
+  --color-series-8: #c5cee6;
+
+  /* What instruments draw on a canvas. pro/paint.ts reads them. heat and dusk are scales of value, from nothing to most. */
+  --color-well: #050913;
+  --color-plot-grid: rgb(140 168 255 / 0.09);
+  --color-plot-zero: rgb(150 178 255 / 0.26);
+  --color-plot-tick: rgb(150 178 255 / 0.42);
+  --color-plot-tag: #dcebff;
+  --color-heat-0: #070d1c;
+  --color-heat-1: #10234d;
+  --color-heat-2: #1d4aa8;
+  --color-heat-3: #3e89ff;
+  --color-heat-4: #49cfff;
+  --color-heat-5: #e8fbff;
+  --color-dusk-0: #070d1c;
+  --color-dusk-1: #1b1a4a;
+  --color-dusk-2: #4636a6;
+  --color-dusk-3: #8268f0;
+  --color-dusk-4: #c3a3ff;
+  --color-dusk-5: #fbf4ff;
+
+  /* The ground of a picture, a trim edge, and the place that plays or that the pointer reads. */
+  --color-stage: #020409;
+  --color-trim: #ebc07a;
+  --color-playhead: #6fe3ff;
+
+  /* System fonts only; no web font download. */
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei",
+    system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  --text-*: initial;
+  --text-title: 24px;
+  --text-title--line-height: 32px;
+  --text-title--font-weight: 600;
+  --text-page: 20px;
+  --text-page--line-height: 28px;
+  --text-page--font-weight: 600;
+  --text-section: 16px;
+  --text-section--line-height: 24px;
+  /* What is read for its own sake, such as a lesson, a chapter or an answer. 18 to 22 px, never the size of a table. */
+  --text-reading: 18px;
+  --text-reading--line-height: 32px;
+  --text-body: 14px;
+  --text-body--line-height: 22px;
+  --text-data: 13px;
+  --text-data--line-height: 20px;
+  --text-caption: 12px;
+  --text-caption--line-height: 18px;
+  --text-metric: 20px;
+  --text-metric--line-height: 28px;
+
+  /* Controls 8 (md), panels 12 (lg), dialogs and menus 14 (xl), tiles 16 (2xl), pills full. */
+  --radius-*: initial;
+  --radius-sm: 5px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-2xl: 16px;
+  --radius-full: 9999px;
+
+  --shadow-*: initial;
+  --shadow-edge: inset 0 1px 0 rgb(255 255 255 / 0.04);
+  --shadow-raised: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 8px 24px rgb(0 0 0 / 0.35);
+  --shadow-overlay: 0 18px 48px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.3);
+  --shadow-popover: 0 12px 36px rgb(0 0 0 / 0.45), 0 2px 6px rgb(0 0 0 / 0.28);
+  --shadow-window: inset 0 0 0 0.5px rgb(255 255 255 / 0.06), 0 24px 72px rgb(0 0 0 / 0.55), 0 2px 8px rgb(0 0 0 / 0.3);
+  --shadow-glow-sm: 0 0 0 1px rgb(100 140 255 / 0.38), 0 4px 16px -4px rgb(62 137 255 / 0.6);
+  --shadow-glow:
+    0 0 0 1px rgb(130 150 255 / 0.42), 0 10px 32px -6px rgb(114 125 255 / 0.55), 0 0 28px -6px rgb(73 207 255 / 0.4);
+
+  /*
+   * Desktop only: lg 1280 (inspector column) and xl 1440 serve a window that
+   * is not maximized; add no other breakpoint.
+   */
+  --breakpoint-*: initial;
+  --breakpoint-lg: 80rem;
+  --breakpoint-xl: 90rem;
+
+  /* transition-* utilities without explicit timing use the state tokens. */
+  --default-transition-duration: var(--duration-fast);
+  --default-transition-timing-function: var(--ease-standard);
+
+  /*
+   * Entrances do not keep their end state (backwards); exits keep it (forwards).
+   * Entrances that carry the per-item stagger delay are in the inline block below.
+   */
+  --animate-*: initial;
+  --animate-fade-out: fade-out var(--duration-exit) var(--ease-exit) forwards;
+  --animate-dialog-in:
+    dialog-in var(--duration-spring-smooth) var(--ease-spring-smooth) backwards,
+    fade-in var(--duration-fast) var(--ease-enter) backwards;
+  --animate-dialog-out: dialog-out var(--duration-exit) var(--ease-exit) forwards;
+  --animate-sheet-in: sheet-in var(--duration-spring-smooth) var(--ease-spring-smooth) backwards;
+  --animate-sheet-out: sheet-out var(--duration-base) var(--ease-exit) forwards;
+  --animate-toast-in:
+    toast-in var(--duration-spring-bouncy) var(--ease-spring-bouncy) backwards,
+    fade-in var(--duration-fast) var(--ease-enter) backwards;
+  --animate-toast-out: toast-out var(--duration-exit) var(--ease-exit) forwards;
+  --animate-run-out: run-out linear both;
+  --animate-spin: spin 1s linear infinite;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-glow-pulse: glow-pulse 2.4s ease-in-out infinite;
+}
+
+/*
+ * Entrances carry their own stagger delay: --i steps of --motion-stagger, at most twelve.
+ * `inline` makes var(--i) resolve on each element. Movement rides the spring while opacity has a
+ * short fade of its own, so two layouts are never readable through each other.
+ *   rise-in   blocks of a page, cards, tiles   row-in   rows of a list or a table
+ *   pop-in    menus and small surfaces          fill-in  a meter      draw-in  a chart
+ */
+@theme inline {
+  --animate-rise-in:
+    rise-in var(--duration-spring-smooth) var(--ease-spring-smooth)
+      calc(var(--wait, 0ms) + min(var(--i, 0), 12) * var(--motion-stagger)) backwards,
+    fade-in var(--duration-base) var(--ease-enter) calc(var(--wait, 0ms) + min(var(--i, 0), 12) * var(--motion-stagger))
+      backwards;
+  --animate-row-in:
+    row-in var(--duration-spring-smooth) var(--ease-spring-smooth)
+      calc(var(--wait, 0ms) + min(var(--i, 0), 12) * var(--motion-stagger)) backwards,
+    fade-in var(--duration-base) var(--ease-enter) calc(var(--wait, 0ms) + min(var(--i, 0), 12) * var(--motion-stagger))
+      backwards;
+  --animate-fade-in: fade-in var(--duration-base) var(--ease-enter)
+    calc(var(--wait, 0ms) + min(var(--i, 0), 12) * var(--motion-stagger)) backwards;
+  --animate-pop-in:
+    pop-in var(--duration-spring-snappy) var(--ease-spring-snappy)
+      calc(var(--wait, 0ms) + min(var(--i, 0), 12) * var(--motion-stagger)) backwards,
+    fade-in var(--duration-fast) var(--ease-enter) calc(var(--wait, 0ms) + min(var(--i, 0), 12) * var(--motion-stagger))
+      backwards;
+  --animate-reveal:
+    reveal var(--duration-spring-snappy) var(--ease-spring-snappy)
+      calc(var(--wait, 0ms) + min(var(--i, 0), 12) * var(--motion-stagger)) backwards,
+    fade-in var(--duration-fast) var(--ease-enter) calc(var(--wait, 0ms) + min(var(--i, 0), 12) * var(--motion-stagger))
+      backwards;
+  --animate-fill-in: fill-in var(--duration-spring-smooth) var(--ease-spring-smooth)
+    calc(var(--wait, 0ms) + min(var(--i, 0), 12) * var(--motion-stagger)) backwards;
+  --animate-progress:
+    fill-in var(--duration-spring-smooth) var(--ease-spring-smooth)
+      calc(var(--wait, 0ms) + min(var(--i, 0), 12) * var(--motion-stagger)) backwards,
+    shimmer 1.6s linear infinite;
+  --animate-grow-up: grow-up var(--duration-spring-smooth) var(--ease-spring-smooth)
+    calc(var(--wait, 0ms) + min(var(--i, 0), 12) * var(--motion-stagger)) backwards;
+  --animate-draw-in: draw-in var(--duration-spring-smooth) var(--ease-spring-smooth) var(--duration-fast) backwards;
+}
+
+/*
+ * Motion values, always emitted, because ui/motion.ts reads them from the document.
+ *   fast 120 ms    colors, borders, focus            base 180 ms   plain fades, progress
+ *   exit 140 ms    everything that leaves            slow 240 ms   the sidebar's width
+ *   spring-smooth  pages, panels, dialogs, sheets (no overshoot)
+ *   spring-snappy  markers, menus, press release, lift (a tiny overshoot)
+ *   spring-bouncy  notices, success marks, a dropped item
+ * The springs are sampled linear() curves, so an interrupted transition continues from where it is.
+ */
+@theme static {
+  --duration-fast: 120ms;
+  --duration-base: 180ms;
+  --duration-slow: 240ms;
+  --duration-exit: 140ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-enter: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-exit: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --ease-spring-smooth: linear(
+    0,
+    0.0576,
+    0.1806,
+    0.3213,
+    0.4558,
+    0.5736,
+    0.6717,
+    0.7507,
+    0.8127,
+    0.8606,
+    0.897,
+    0.9243,
+    0.9447,
+    0.9598,
+    0.9709,
+    0.979,
+    0.9849,
+    0.9892,
+    0.9923,
+    0.9945,
+    0.9961,
+    0.9972,
+    0.998,
+    0.9986,
+    1
+  );
+  --duration-spring-smooth: 620ms;
+  --ease-spring-snappy: linear(
+    0,
+    0.0253,
+    0.088,
+    0.1722,
+    0.2663,
+    0.3626,
+    0.4557,
+    0.5423,
+    0.6205,
+    0.6896,
+    0.7495,
+    0.8005,
+    0.8432,
+    0.8786,
+    0.9075,
+    0.9307,
+    0.9492,
+    0.9637,
+    0.9748,
+    0.9833,
+    0.9897,
+    0.9943,
+    0.9976,
+    0.9999,
+    1.0014,
+    1.0023,
+    1.0028,
+    1.003,
+    1.0029,
+    1.0028,
+    1.0026,
+    1.0023,
+    1.002,
+    1.0017,
+    1.0015,
+    1.0012,
+    1
+  );
+  --duration-spring-snappy: 440ms;
+  --ease-spring-bouncy: linear(
+    0,
+    0.0344,
+    0.1196,
+    0.2331,
+    0.3583,
+    0.4832,
+    0.5999,
+    0.7035,
+    0.7918,
+    0.8641,
+    0.9212,
+    0.9643,
+    0.9954,
+    1.0164,
+    1.0294,
+    1.0362,
+    1.0384,
+    1.0374,
+    1.0343,
+    1.03,
+    1.0252,
+    1.0204,
+    1.0159,
+    1.0118,
+    1.0084,
+    1.0055,
+    1.0033,
+    1.0015,
+    1.0003,
+    0.9994,
+    0.9989,
+    0.9986,
+    0.9985,
+    0.9986,
+    0.9987,
+    0.9988,
+    1
+  );
+  --duration-spring-bouncy: 720ms;
+  /* The same three springs in the form Motion takes: time to arrive, and bounce. */
+  --visual-spring-smooth: 350ms;
+  --bounce-spring-smooth: 0;
+  --visual-spring-snappy: 265ms;
+  --bounce-spring-snappy: 0.12;
+  --visual-spring-bouncy: 373ms;
+  --bounce-spring-bouncy: 0.28;
+  --motion-stagger: 36ms;
+  --motion-shift: 6px;
+  --motion-shift-panel: 24px;
+  --gradient-brand: linear-gradient(
+    115deg,
+    var(--color-brand-cyan) 0%,
+    var(--color-brand-blue) 36%,
+    var(--color-brand-iris) 68%,
+    var(--color-brand-violet) 100%
+  );
+  --gradient-brand-soft: linear-gradient(
+    115deg,
+    rgb(73 207 255 / 0.16) 0%,
+    rgb(62 137 255 / 0.16) 36%,
+    rgb(114 125 255 / 0.16) 68%,
+    rgb(171 123 255 / 0.16) 100%
+  );
+  --gradient-action: linear-gradient(115deg, #2767de 0%, #4d5fe3 52%, #7a4fd9 100%);
+  --gradient-space:
+    radial-gradient(46% 52% at 4% 0%, rgb(73 207 255 / 0.08), transparent 78%),
+    radial-gradient(88% 56% at 64% -2%, rgb(62 137 255 / 0.13), transparent 76%),
+    radial-gradient(64% 58% at 100% 104%, rgb(171 123 255 / 0.08), transparent 74%);
+}
+
+/* Registered so keyframes can interpolate them; neither inherits. */
+@property --shimmer-x {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: -50%;
+}
+
+@property --i {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
+/* Where the pointer is on an element with data-lit, 0 to 1. ui/pointer.ts writes both. */
+@property --px {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0.5;
+}
+
+@property --py {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0.5;
+}
+
+@property --turn {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --fade-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* The bright signal, with an invisible shimmer layer that sweeps under animate-shimmer. */
+@utility bg-brand-gradient {
+  background-image:
+    linear-gradient(
+      105deg,
+      transparent calc(var(--shimmer-x) - 16%),
+      rgb(255 255 255 / 0.42) var(--shimmer-x),
+      transparent calc(var(--shimmer-x) + 16%)
+    ),
+    var(--gradient-brand);
+}
+
+@utility bg-brand-gradient-soft {
+  background-image:
+    linear-gradient(
+      105deg,
+      transparent calc(var(--shimmer-x) - 16%),
+      rgb(255 255 255 / 0.08) var(--shimmer-x),
+      transparent calc(var(--shimmer-x) + 16%)
+    ),
+    var(--gradient-brand-soft);
+}
+
+@utility bg-action-gradient {
+  background-image:
+    linear-gradient(
+      105deg,
+      transparent calc(var(--shimmer-x) - 16%),
+      rgb(255 255 255 / 0.22) var(--shimmer-x),
+      transparent calc(var(--shimmer-x) + 16%)
+    ),
+    var(--gradient-action);
+}
+
+@utility text-brand-gradient {
+  background-image: var(--gradient-brand);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+/*
+ * 1 px gradient light edge that follows the radius: ::after with a mask, at
+ * z-index -1 inside an isolated element (above its background, below its
+ * children). position: relative sits in :where() so a positioning utility on
+ * the same element always wins.
+ */
+@utility border-brand-gradient {
+  isolation: isolate;
+
+  :where(&) {
+    position: relative;
+  }
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    padding: 1px;
+    background: var(--gradient-brand);
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+}
+
+/* Vibrancy materials: sidebar, popovers, sheets and media HUD only. */
+@utility material-sidebar {
+  background-color: rgb(8 12 23 / 0.92);
+  backdrop-filter: blur(28px) saturate(165%);
+  box-shadow: inset -1px 0 0 rgb(255 255 255 / 0.06);
+}
+
+@utility material-popover {
+  background-color: rgb(18 26 45 / 0.95);
+  backdrop-filter: blur(32px) saturate(180%);
+  box-shadow:
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.08),
+    var(--shadow-popover);
+}
+
+@utility material-sheet {
+  background-color: rgb(14 21 37 / 0.97);
+  backdrop-filter: blur(24px);
+  box-shadow: var(--shadow-window);
+}
+
+@utility material-hud {
+  background-color: rgb(6 10 18 / 0.55);
+  backdrop-filter: blur(18px);
+}
+
+/*
+ * Press feedback for everything that is clicked: it shrinks to 0.97 in 90 ms and springs back. It
+ * owns its whole transition list, so no transition-* utility goes on the same element.
+ */
+@utility pressable {
+  transition-property:
+    color, background-color, border-color, outline-color, outline-offset, text-decoration-color, fill, stroke, opacity,
+    box-shadow, filter, scale;
+  transition-duration:
+    var(--duration-fast), var(--duration-fast), var(--duration-fast), var(--duration-fast), var(--duration-fast),
+    var(--duration-fast), var(--duration-fast), var(--duration-fast), var(--duration-fast), var(--duration-fast),
+    var(--duration-fast), var(--duration-spring-snappy);
+  transition-timing-function:
+    var(--ease-standard), var(--ease-standard), var(--ease-standard), var(--ease-standard), var(--ease-standard),
+    var(--ease-standard), var(--ease-standard), var(--ease-standard), var(--ease-standard), var(--ease-standard),
+    var(--ease-standard), var(--ease-spring-snappy);
+
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    scale: 0.97;
+    transition-duration:
+      var(--duration-fast), var(--duration-fast), var(--duration-fast), var(--duration-fast), var(--duration-fast),
+      var(--duration-fast), var(--duration-fast), var(--duration-fast), var(--duration-fast), var(--duration-fast),
+      var(--duration-fast), 90ms;
+    transition-timing-function:
+      var(--ease-standard), var(--ease-standard), var(--ease-standard), var(--ease-standard), var(--ease-standard),
+      var(--ease-standard), var(--ease-standard), var(--ease-standard), var(--ease-standard), var(--ease-standard),
+      var(--ease-standard), ease-out;
+  }
+}
+
+/* A card leans toward the pointer. Needs data-lit. Never on the element that a layout animation moves. */
+@utility tilt {
+  transform: perspective(1100px) rotateX(calc((0.5 - var(--py)) * 7deg)) rotateY(calc((var(--px) - 0.5) * 9deg));
+  transition:
+    --px var(--duration-spring-snappy) var(--ease-spring-snappy),
+    --py var(--duration-spring-snappy) var(--ease-spring-snappy),
+    scale var(--duration-spring-snappy) var(--ease-spring-snappy),
+    border-color var(--duration-base) var(--ease-standard),
+    box-shadow var(--duration-base) var(--ease-standard);
+
+  &:active {
+    scale: 0.975;
+  }
+}
+
+/* The edges of a scroller fade only where more content waits. */
+@utility scroll-fade {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 var(--fade-top),
+    #000 calc(100% - var(--fade-bottom)),
+    transparent
+  );
+  animation: scroll-fade linear both;
+  animation-timeline: scroll(self);
+}
+
+/* The same for a scroller with a sticky head. */
+@utility scroll-fade-end {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fade-bottom)), transparent);
+  animation: scroll-fade linear both;
+  animation-timeline: scroll(self);
+}
+
+/* Entrance and exit keyframes write only transform, opacity or clip-path, never translate or scale. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Keep undo reachable beside the shelf, without hiding the newest restore buttons. */
+body:has([data-archive-shelf]) [data-notices] {
+  right: 36rem;
+}
+
+body:has([data-task-dock]) [data-notices] {
+  right: 39rem;
+}
+
+/* Menus and popovers grow from the trigger side (--motion-pop-y, default 4 px above). */
+@keyframes pop-in {
+  from {
+    transform: translateY(var(--motion-pop-y, calc(var(--motion-shift) * -1))) scale(0.96);
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    transform: translateY(12px) scale(0.94);
+  }
+}
+
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes sheet-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    transform: translate(16px, -6px) scale(0.96);
+  }
+}
+
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateX(var(--motion-shift-panel)) scale(0.98);
+  }
+}
+
+@keyframes reveal {
+  from {
+    transform: translateY(calc(var(--motion-shift) * -0.5));
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    --shimmer-x: -30%;
+  }
+
+  to {
+    --shimmer-x: 130%;
+  }
+}
+
+/* Generating frames breathe their glow; content opacity never changes. */
+@keyframes glow-pulse {
+  0%,
+  100% {
+    box-shadow: var(--shadow-glow-sm);
+  }
+
+  50% {
+    box-shadow: var(--shadow-glow);
+  }
+}
+
+/* --from is 1 or -1: the side a new page comes from. The shell sets it. */
+@keyframes rise-in {
+  from {
+    transform: translateY(calc(var(--from, 1) * var(--motion-shift-panel))) scale(0.985);
+  }
+}
+
+@keyframes row-in {
+  from {
+    transform: translateX(calc(var(--motion-shift) * -2));
+  }
+}
+
+@keyframes grow-up {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes turn {
+  to {
+    --turn: 360deg;
+  }
+}
+
+@keyframes ping {
+  from {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+
+  to {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+@keyframes run-out {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes scroll-fade {
+  0% {
+    --fade-top: 0px;
+    --fade-bottom: 32px;
+  }
+
+  3% {
+    --fade-top: 32px;
+  }
+
+  97% {
+    --fade-bottom: 32px;
+  }
+
+  100% {
+    --fade-top: 32px;
+    --fade-bottom: 0px;
+  }
+}
+
+@keyframes fill-in {
+  from {
+    clip-path: inset(0 100% 0 0 round 999px);
+  }
+}
+
+/*
+ * The element itself rests at clip-path: inset(0), because none does not
+ * interpolate. Write no end keyframe: with both ends written, Chrome 159 paints
+ * the reveal at a constant speed and drops the easing.
+ */
+@keyframes draw-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
+@keyframes row-flash {
+  from {
+    background-color: color-mix(in srgb, var(--flash, var(--color-brand-cyan)) 34%, transparent);
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background-color: var(--color-canvas);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-canvas);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    overflow-wrap: break-word; /* a file name without spaces breaks before it runs into its neighbor */
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  /*
+   * Application shells (data-shell="app" on html) are viewport-sized: the
+   * document never scrolls and every panel is its own scroll owner; an
+   * absolutely positioned sr-only node inside a table cell would otherwise
+   * extend the document's scroll range. Readers and reports omit the
+   * attribute and keep normal document scrolling.
+   */
+  :root[data-shell="app"],
+  :root[data-shell="app"] body,
+  :root[data-shell="app"] #root {
+    height: 100%;
+  }
+
+  :root[data-shell="app"],
+  :root[data-shell="app"] body {
+    overflow: hidden;
+    overscroll-behavior-y: none;
+  }
+
+  svg.lucide {
+    stroke-width: 1.75;
+  }
+
+  * {
+    scrollbar-width: thin;
+  }
+
+  /* Brand-cyan focus ring; interactive elements settle it from 4 px to 2 px. */
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: rgb(62 137 255 / 0.38);
+    color: var(--color-fg);
+  }
+
+  a {
+    color: var(--color-action-fg);
+    text-underline-offset: 3px;
+  }
+
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(--font-mono);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-fg-tertiary);
+    opacity: 1;
+  }
+
+  select,
+  option {
+    background-color: var(--color-sunken);
+    color: var(--color-fg);
+  }
+
+  input[type="range"],
+  progress {
+    accent-color: var(--color-action);
+  }
+
+  /* Native checkboxes and radios in the edition's own look: a sunken box, then a mark that springs in. */
+  input[type="checkbox"]:not([role="switch"]),
+  input[type="radio"] {
+    appearance: none;
+    display: inline-grid;
+    flex: none;
+    place-content: center;
+    inline-size: 16px;
+    block-size: 16px;
+    margin: 0;
+    border: 1px solid var(--color-line-control);
+    border-radius: var(--radius-sm);
+    background-color: var(--color-sunken);
+    vertical-align: middle;
+    transition: border-color var(--duration-fast) var(--ease-standard);
+
+    &::before {
+      content: "";
+      inline-size: 10px;
+      block-size: 10px;
+      background-color: var(--color-white);
+      clip-path: polygon(12% 48%, 0 61%, 38% 95%, 100% 20%, 87% 8%, 37% 69%);
+      scale: 0;
+      transition: scale var(--duration-spring-snappy) var(--ease-spring-snappy);
+    }
+
+    &:hover:not(:disabled) {
+      border-color: var(--color-fg-secondary);
+    }
+
+    &:checked,
+    &:indeterminate {
+      border-color: transparent;
+      background-image: var(--gradient-action);
+      background-origin: border-box;
+
+      &::before {
+        scale: 1;
+      }
+    }
+
+    &:disabled {
+      border-color: var(--color-line-strong);
+      opacity: 0.6;
+    }
+  }
+
+  input[type="checkbox"]:not([role="switch"]):indeterminate::before {
+    clip-path: inset(40% 5% round 1px);
+  }
+
+  input[type="radio"],
+  input[type="radio"]::before {
+    border-radius: var(--radius-full);
+  }
+
+  input[type="radio"]::before {
+    clip-path: circle(35%);
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  /*
+   * Default state transitions for interactive elements that declare none.
+   * :where() adds no specificity, so any transition-* utility or pressable wins.
+   */
+  :where(a, button, summary, [role="tab"], [role="treeitem"], [role="option"], [role="menuitem"], [role="row"], tr) {
+    outline-offset: 4px;
+    transition-property:
+      color, background-color, border-color, text-decoration-color, fill, stroke, box-shadow, outline-offset;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--ease-standard);
+  }
+
+  :where(
+    a,
+    button,
+    summary,
+    [role="tab"],
+    [role="treeitem"],
+    [role="option"],
+    [role="menuitem"],
+    [role="row"],
+    tr
+  ):focus-visible {
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Every content region. What the owner reads lies on this ground and never on the scene. */
+  .panel {
+    position: relative;
+    min-inline-size: 0;
+    min-block-size: 0;
+    border: 1px solid var(--color-line-subtle);
+    border-radius: var(--radius-lg);
+    background-color: var(--color-panel);
+    background-image: linear-gradient(180deg, rgb(120 150 255 / 0.075), transparent 92px);
+    box-shadow: var(--shadow-edge);
+  }
+
+  /* At most two raised regions per view. */
+  .panel-raised {
+    border-color: var(--color-line);
+    background-image: linear-gradient(180deg, rgb(120 150 255 / 0.12), transparent 110px);
+    box-shadow: var(--shadow-raised);
+  }
+
+  /*
+   * A region that folds, see ui/panes.tsx. While it is folded or on its way, its content keeps the open size and slides
+   * under the edge, so no line wraps again on the way. The two delays hold that until it has arrived.
+   */
+  .fold {
+    position: relative;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    min-inline-size: 0;
+    min-block-size: 0;
+    transition: overflow 0s var(--duration-spring-smooth) allow-discrete;
+
+    &[data-shut] {
+      overflow: clip;
+      transition: none;
+    }
+  }
+  .fold-body {
+    position: relative;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    inline-size: 100%;
+    block-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 0;
+    transition:
+      min-inline-size 0s var(--duration-spring-smooth),
+      min-block-size 0s var(--duration-spring-smooth),
+      opacity var(--duration-base) var(--ease-standard);
+
+    [data-shut] > & {
+      visibility: hidden;
+      opacity: 0;
+      transition:
+        opacity var(--duration-base) var(--ease-standard),
+        visibility var(--duration-base);
+    }
+    [data-shut]:is([data-at="start"], [data-at="end"]) > & {
+      min-inline-size: var(--kept);
+    }
+    [data-shut]:is([data-at="top"], [data-at="bottom"]) > & {
+      min-block-size: var(--kept);
+    }
+    [data-at="start"] > & {
+      justify-self: end;
+    }
+    [data-at="top"] > & {
+      align-self: end;
+    }
+  }
+
+  /* The ground of an instrument inside a panel: darker, with light that rises from below. */
+  .well {
+    position: relative;
+    min-inline-size: 0;
+    min-block-size: 0;
+    overflow: clip;
+    border: 1px solid rgb(110 140 230 / 0.13);
+    border-radius: 9px;
+    background: radial-gradient(110% 70% at 50% 108%, rgb(62 137 255 / 0.11), transparent 72%), rgb(4 7 15 / 0.66);
+    box-shadow: inset 0 8px 22px -14px rgb(0 0 0 / 0.9);
+  }
+
+  /* A chosen row of a dense list: the brand light at its left end. Brighter while the list has the focus. */
+  .row-on {
+    background:
+      linear-gradient(180deg, var(--color-brand-cyan), var(--color-brand-violet)) 0 0 / 2px 100% no-repeat,
+      linear-gradient(
+        90deg,
+        rgb(73 207 255 / 0.17),
+        rgb(62 137 255 / 0.14) 34%,
+        rgb(114 125 255 / 0.12) 70%,
+        rgb(171 123 255 / 0.1)
+      );
+
+    :is([role="grid"], [role="listbox"], [role="tree"]):focus-within & {
+      background:
+        linear-gradient(180deg, var(--color-brand-cyan), var(--color-brand-violet)) 0 0 / 2px 100% no-repeat,
+        linear-gradient(
+          90deg,
+          rgb(73 207 255 / 0.27),
+          rgb(62 137 255 / 0.24) 34%,
+          rgb(114 125 255 / 0.21) 70%,
+          rgb(171 123 255 / 0.17)
+        );
+    }
+  }
+
+  /* A row that just changed. --flash is its color. */
+  .row-flash {
+    animation: row-flash 900ms var(--ease-enter);
+  }
+
+  /*
+   * The button of a record rests until its row or card has the pointer, the keyboard, or is the current one. The nearest
+   * holder decides, so a record inside another one answers for itself. Outside a holder the button always shows.
+   */
+  [data-entry] {
+    --tools: 0;
+
+    position: relative;
+
+    &:hover,
+    &[data-current],
+    &:has(:focus-visible),
+    &:has([data-organize] [data-state="open"]) {
+      --tools: 1;
+    }
+
+    &:has([data-entry]:hover) {
+      --tools: 0;
+    }
+  }
+
+  [data-organize] {
+    opacity: var(--tools, 1);
+    transition:
+      opacity var(--duration-fast) var(--ease-standard),
+      scale var(--duration-spring-snappy) var(--ease-spring-snappy);
+    scale: calc(0.86 + 0.14 * var(--tools, 1));
+
+    &[data-organize="pick"] {
+      opacity: 1;
+      scale: 1;
+    }
+  }
+
+  /* Where the card in the hand would land. */
+  [data-held] {
+    border-radius: var(--radius-lg);
+    outline: 1.5px dashed rgb(73 207 255 / 0.6);
+    outline-offset: -2px;
+    background-color: rgb(62 137 255 / 0.07);
+
+    > * {
+      visibility: hidden;
+    }
+  }
+
+  /*
+   * Pointer light. ::before is a soft light under the content, ::after lights the edge near the
+   * pointer. An element with data-lit keeps both pseudo-elements free.
+   */
+  [data-lit] {
+    position: relative;
+    isolation: isolate;
+  }
+
+  [data-lit]::before,
+  [data-lit]::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--duration-slow) var(--ease-standard);
+  }
+
+  [data-lit]::before {
+    z-index: -1;
+    background: radial-gradient(
+      360px circle at calc(var(--px) * 100%) calc(var(--py) * 100%),
+      rgb(96 150 255 / 0.13),
+      transparent 70%
+    );
+  }
+
+  [data-lit]::after {
+    z-index: 3;
+    padding: 1px;
+    background: radial-gradient(
+      260px circle at calc(var(--px) * 100%) calc(var(--py) * 100%),
+      rgb(140 205 255 / 0.95),
+      rgb(114 125 255 / 0.35) 45%,
+      transparent 75%
+    );
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+  }
+
+  [data-lit]:hover::before,
+  [data-lit]:hover::after {
+    opacity: 1;
+  }
+
+  /* IDs, seeds, timecodes, numbers, paths, model names and counts. */
+  .machine {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums; /* a short value keeps its width, and a long path still breaks */
+  }
+
+  /* Rolling digits: each digit is a strip of 0 to 9, and --d picks the one in view. */
+  .ticker {
+    display: inline-flex;
+    font-variant-numeric: tabular-nums;
+    white-space: pre;
+  }
+
+  .ticker > span {
+    display: block;
+    block-size: 1lh;
+    overflow: clip;
+  }
+
+  .ticker > span > span {
+    display: grid;
+    translate: 0 calc(var(--d) * -1lh);
+    transition: translate var(--duration-spring-smooth) var(--ease-spring-smooth);
+
+    @starting-style {
+      translate: 0 0;
+    }
+  }
+
+  /* A state that is live right now. */
+  .live-dot {
+    position: relative;
+    display: inline-block;
+    flex: none;
+    inline-size: 7px;
+    block-size: 7px;
+    border-radius: 999px;
+    background-color: currentColor;
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background-color: currentColor;
+      animation: ping 1.8s var(--ease-enter) infinite;
+    }
+  }
+
+  /* Light runs around the edge while real work runs inside. */
+  .busy-edge {
+    position: relative;
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      border-radius: inherit;
+      padding: 1.5px;
+      background: conic-gradient(
+        from var(--turn),
+        transparent 0 48%,
+        var(--color-brand-cyan) 66%,
+        var(--color-brand-blue) 78%,
+        var(--color-brand-violet) 90%,
+        transparent
+      );
+      mask:
+        linear-gradient(#000 0 0) content-box exclude,
+        linear-gradient(#000 0 0);
+      pointer-events: none;
+      animation: turn 2.8s linear infinite;
+    }
+  }
+
+  .skeleton {
+    border-radius: var(--radius-md);
+    background-color: rgb(120 150 255 / 0.09);
+    background-image: linear-gradient(
+      105deg,
+      transparent calc(var(--shimmer-x) - 22%),
+      rgb(150 190 255 / 0.2) var(--shimmer-x),
+      transparent calc(var(--shimmer-x) + 22%)
+    );
+  }
+}
+
+/*
+ * The copy of a card that follows the hand, see ui/sortable.ts. It lifts off its place and lands in the next one. It stands
+ * outside the layers, because it has to win over every class of the card that it copies.
+ */
+.in-hand {
+  position: fixed;
+  z-index: 60;
+  margin: 0;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-overlay), var(--shadow-glow-sm);
+  scale: 1.03;
+  rotate: -0.6deg;
+  transition:
+    scale var(--duration-spring-snappy) var(--ease-spring-snappy),
+    rotate var(--duration-spring-snappy) var(--ease-spring-snappy);
+
+  @starting-style {
+    scale: 1;
+    rotate: 0deg;
+  }
+}
