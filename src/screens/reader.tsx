@@ -154,15 +154,7 @@ export function Facts({ story, shelves, open, href }: ItemProps & { open: boolea
         <div className="grid gap-2.5">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={story.mode.endsWith("preview") ? "warning" : "info"}>
-              {p
-                ? p.score == null
-                  ? p.unrated_reason != null
-                    ? "未評"
-                    : "待評"
-                  : p.breakdown?.length === 0
-                    ? "僅模型初評"
-                    : label[story.mode]
-                : story.date}
+              {p ? (p.unrated_reason != null ? "未評" : label[story.mode]) : story.date}
             </Badge>
             {p && (
               <span className="machine text-caption text-fg-secondary">
@@ -182,11 +174,7 @@ export function Facts({ story, shelves, open, href }: ItemProps & { open: boolea
         {p?.score != null && (
           <div className="grid gap-4">
             <div className="flex flex-wrap items-center justify-evenly gap-3">
-              <Gauge
-                label={p.breakdown?.length === 0 ? "模型分數" : "加權分數"}
-                value={p.score / 100}
-                text={score(p.score)}
-              />
+              <Gauge label="加權分數" value={p.score / 100} text={score(p.score)} />
               <div className="grid gap-1 text-data">
                 <span className="text-fg-secondary">當日排名</span>
                 <div className="flex items-center gap-1.5 font-semibold">

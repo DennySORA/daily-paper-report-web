@@ -119,9 +119,7 @@ function Summary({
           <RankChange paper={p} />
         </span>
       )}
-      {p && p.score == null && (p.unrated_reason != null || s.mode !== "preview") && (
-        <span className="w-11 text-center text-data text-warning">{p.unrated_reason == null ? "待評" : "未評"}</span>
-      )}
+      {p?.unrated_reason != null && <span className="w-11 text-center text-data text-warning">未評</span>}
       <span className="grid min-w-0 flex-1 gap-1.5">
         <span className="flex min-w-0 items-center gap-2 text-caption">
           {s.mode === "deep-preview" && (p?.insight ?? "") !== "" && <Badge tone="success">中文導讀</Badge>}
@@ -376,7 +374,7 @@ export function Library({ day, days, scope, stories, shelves, title, view, pendi
                       input.some(
                         (s) => s.paper !== undefined && s.paper.score == null && s.paper.unrated_reason == null,
                       )
-                        ? ([{ id: "pending", label: "待評" }] as const)
+                        ? ([{ id: "pending", label: "等 dot 打分" }] as const)
                         : []),
                     ] as const
                   }

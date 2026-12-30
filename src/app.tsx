@@ -18,7 +18,6 @@ import { refresh, useIndex, useReports } from "./data/store";
 import { type Day, dayPath, label, number, weekDay } from "./data/types";
 import { DailyProgress } from "./screens/progress";
 import { Library } from "./screens/library";
-import { Changes } from "./screens/changes";
 import { Compare } from "./screens/compare";
 import { Button, Link } from "./ui/controls";
 import { Page, Panel } from "./ui/layout";
@@ -36,7 +35,6 @@ const names = {
   compare: "並排比較",
   week: "每週回顧",
   month: "整月回顧",
-  changes: "改版對照",
 };
 const pages = Object.keys(names);
 export type View = keyof typeof names;
@@ -50,7 +48,6 @@ function monday(day: string) {
 function inScope(view: View, days: Day[], day: Day, items: string[]) {
   switch (view) {
     case "papers":
-    case "changes":
     case "articles":
       return [day];
     case "week":
@@ -71,17 +68,9 @@ export function App() {
   const path = usePath();
   const [, section = "", requested] = path.split("/");
   const view = valid(section) ? section : "papers";
-  const across = view !== "papers" && view !== "articles" && view !== "changes";
+  const across = view !== "papers" && view !== "articles";
   const { days, loading, error, loaded } = useIndex();
-  const comparison = days.find((d) => d.progress !== undefined && d.comparison !== undefined);
-  const day =
-    view === "changes"
-      ? requested === undefined || requested === comparison?.date
-        ? comparison
-        : undefined
-      : requested === undefined
-        ? days[0]
-        : days.find((d) => d.date === requested);
+  const day = requested === undefined ? days[0] : days.find((d) => d.date === requested);
   const shelves = useShelves();
   const selected = view === "compare" ? shelves.compare : shelves.saved;
   const scope = useMemo(() => (day ? inScope(view, days, day, selected) : []), [days, day, view, selected]);
@@ -99,7 +88,6 @@ export function App() {
     { href: "/compare", label: names.compare, icon: Columns2, count: shelves.compare.length },
     { href: "/week/" + current, label: names.week, icon: ChartNoAxesCombined },
     { href: "/month/" + current, label: names.month, icon: Telescope },
-    ...(comparison ? [{ href: "/changes/" + comparison.date, label: names.changes, icon: ChartNoAxesCombined }] : []),
     ...days.map(({ date, papers, articles }) => ({
       label: date.slice(5).replace("-", " / ") + "　" + weekDay(date),
       href:
@@ -116,13 +104,7 @@ export function App() {
       {!across && day && (
         <Reading
           icon={BookOpen}
-          label={
-            day.progress?.stage === "first"
-              ? "初評已凍結"
-              : day.progress?.weighted === false && day.mode === "initial-preview"
-                ? "僅模型初評"
-                : label[day.mode]
-          }
+          label={day.progress?.stage === "first" ? "初評已凍結" : label[day.mode]}
           tone={day.mode.endsWith("preview") ? "warning" : "action"}
         />
       )}
@@ -188,7 +170,7 @@ export function App() {
         </Suspense>
       }
     >
-      {!day || (!valid(section) && section !== "") || path.split("/").length > 3 ? (
+      {!day || (!valid(section) && section !== "" && requested === undefined) || path.split("/").length > 3 ? (
         <Page title="每日論文報">
           <Panel>
             {!loaded && !error ? (
@@ -222,8 +204,6 @@ export function App() {
             )}
           </Panel>
         </Page>
-      ) : view === "changes" ? (
-        <Changes key={day.date} day={day} stories={stories} pending={pending} failed={failed} retry={retry} />
       ) : view === "compare" ? (
         <Compare stories={stories} shelves={shelves} pending={pending} failed={failed} retry={retry} />
       ) : (

@@ -96,8 +96,7 @@ export function Compare({ stories, shelves, pending, failed, retry }: ListProps)
                       className="sticky top-0 z-10 border-b border-l border-line bg-surface px-5 py-3 align-top"
                     >
                       <div className="mb-1 flex items-center gap-2 text-data font-normal text-fg-tertiary">
-                        {s.date} ·{" "}
-                        {s.paper?.score == null ? (s.paper?.unrated_reason != null ? "未評" : "待評") : label[s.mode]}
+                        {s.date} · {s.paper?.unrated_reason != null ? "未評" : label[s.mode]}
                         {s.paper?.score != null && (
                           <span className="machine ml-auto text-brand-cyan">
                             #{s.paper.rank} · {score(s.paper.score)} 分

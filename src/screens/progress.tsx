@@ -61,7 +61,7 @@ function Stage({ day: d }: { day: Row }) {
   if (d.pushed) return <Badge tone="info">確認上線中</Badge>;
   if (d.second) return <Badge tone="entity">{d.zh >= 100 ? "等待發佈" : "翻譯導讀"}</Badge>;
   if (d.first) return <Badge tone="action">{d.remaining === 0 ? "等待二次凍結" : "閱讀全文"}</Badge>;
-  if (d.initial === 0 && d.checked === 0) return <Badge>等待初評</Badge>;
+  if (d.initial === 0) return <Badge tone="warning">等 dot 打分</Badge>;
   if (d.checked === 0 && d.initial + d.unrated === d.candidates) return <Badge>等待查機構</Badge>;
   if (d.checked === 0) return <Badge tone="info">摘要初評</Badge>;
   if (d.initial + d.unrated < d.candidates && d.checked < d.candidates) return <Badge tone="info">初評與查機構</Badge>;
@@ -186,7 +186,7 @@ export function DailyProgress({ date }: { date: string }) {
     const abort = new AbortController();
     const update = async () => {
       try {
-        const response = await fetch("./data/status.json", { cache: "no-cache", signal: abort.signal });
+        const response = await fetch("./data/status.json", { cache: "no-store", signal: abort.signal });
         const data: unknown = await response.json();
         if (!response.ok || !isStatus(data)) throw new Error("Invalid progress response");
         if (!abort.signal.aborted) {

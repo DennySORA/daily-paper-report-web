@@ -4,7 +4,7 @@ import { notify } from "../ui/notices";
 import { type Day, type Story, parseDay, parseIndex } from "./types";
 
 async function get(path: string): Promise<unknown> {
-  const response = await fetch("./data/" + path + ".json", { cache: "no-cache" });
+  const response = await fetch("./data/" + path + ".json", { cache: "no-store" });
   if (!response.ok) throw new Error(path + " 無法讀取（HTTP " + String(response.status) + "）");
   return response.json();
 }
@@ -21,7 +21,15 @@ export async function refresh() {
   index.set({ loading: true, error: "" });
   try {
     const days = parseIndex(await get("index"));
-    if (JSON.stringify(days) !== JSON.stringify(index.get().days)) index.set({ days });
+    if (JSON.stringify(days) !== JSON.stringify(index.get().days)) {
+      const keep = new Map<string, Result>();
+      for (const day of days) {
+        const result = reports.get().data.get(day.date);
+        if (result?.revision === keyFor(day)) keep.set(day.date, result);
+      }
+      index.set({ days });
+      reports.set({ data: keep });
+    }
     index.set({ loaded: true });
   } catch (e) {
     const error = message(e);
@@ -65,8 +73,7 @@ async function load(day: Day, retry: boolean) {
   const result = reports.get().data.get(day.date);
   const revision = keyFor(day);
   if (result?.revision === revision && (result.error === undefined || !retry)) return;
-  const old = result?.stories ? { stories: result.stories } : {};
-  record(day, { revision, loading: true, ...old });
+  record(day, { revision, loading: true });
   try {
     const raw = await get(day.date.replaceAll("-", "/"));
     record(day, { revision, stories: parseDay(raw, day) });
@@ -77,7 +84,7 @@ async function load(day: Day, retry: boolean) {
       const latest = index.get().days.find((d) => d.date === day.date);
       if (latest && keyFor(latest) !== revision) return;
     }
-    record(day, { revision, ...old, error: message(e) });
+    record(day, { revision, error: message(e) });
   }
 }
 export function useReports(days: Day[]) {
@@ -101,7 +108,7 @@ export function useReports(days: Day[]) {
     let pending = 0;
     for (const day of days) {
       const result = data.get(day.date);
-      if (result?.stories) stories.push(...result.stories);
+      if (result?.revision === keyFor(day) && result.stories) stories.push(...result.stories);
       if (result?.revision !== keyFor(day) || result.loading === true) pending++;
       else if (result.error !== undefined) failed.push(day);
     }

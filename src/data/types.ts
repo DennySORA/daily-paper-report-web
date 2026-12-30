@@ -2,14 +2,12 @@ export type Mode = "deep" | "abstract" | "preview" | "initial-preview" | "deep-p
 export interface Day {
   progress?: {
     stage: "collect" | "first" | "second" | "ready";
-    weighted?: boolean;
     initial?: number;
     unrated?: number;
     bylines?: number;
     translations?: number;
   };
   revision?: string;
-  comparison?: string;
   date: string;
   mode: Mode;
   papers: number;
@@ -120,6 +118,7 @@ function validDigest(data: unknown, day: Day): data is Digest {
     data.date === day.date &&
     "mode" in data &&
     data.mode === day.mode &&
+    (day.mode === "preview" || ("reviewer" in data && data.reviewer === "dot")) &&
     "papers" in data &&
     Array.isArray(data.papers) &&
     "articles" in data &&
@@ -138,7 +137,7 @@ function validDigest(data: unknown, day: Day): data is Digest {
         validUrl(p.pdf_url) &&
         (p.html_url == null || validUrl(p.html_url)) &&
         (p.breakdown === undefined || signals(p.breakdown)) &&
-        (Number.isFinite(p.rank) && Number.isFinite(p.score)
+        (day.mode !== "preview" && Number.isFinite(p.rank) && Number.isFinite(p.score)
           ? day.mode !== "deep" ||
             (Array.isArray(p.axes) &&
               p.axes.length > 0 &&
@@ -148,6 +147,7 @@ function validDigest(data: unknown, day: Day): data is Digest {
             p.score == null &&
             p.initial_rank == null &&
             p.initial_score == null &&
+            [p.insight, p.overview, p.details, p.summary].every((s) => s == null || s === "") &&
             (p.breakdown?.length ?? 0) === 0 &&
             (p.axes?.length ?? 0) === 0 &&
             (typeof p.unrated_reason === "string" || day.mode === "preview" || day.mode === "initial-preview")),
@@ -176,9 +176,9 @@ export const weekDay = (day: string) => new Date(day + "T12:00:00").toLocaleDate
 export const label = {
   deep: "全文精選",
   abstract: "摘要初選",
-  preview: "未評分預覽",
-  "initial-preview": "摘要初選預覽",
-  "deep-preview": "深讀翻譯中",
+  preview: "等 dot 打分",
+  "initial-preview": "dot 初評已凍結",
+  "deep-preview": "dot 深讀翻譯中",
 };
 export const dayPath = (date: string, article = false) => (article ? "/articles/" : "/papers/") + date;
 export const linkTo = (story: Story) => dayPath(story.date, !!story.article) + "?open=" + encodeURIComponent(story.key);
