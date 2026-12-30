@@ -1,0 +1,358 @@
+[data-dpr-calendar],
+[data-dpr-archive],
+[data-dpr-period] {
+  --dc-fg: #e6edf5;
+  --dc-muted: #a1b3c9;
+  --dc-line: #263449;
+  --dc-focus: #8dbfff;
+  --dc-soft: #1c2735;
+  --dc-active: #233d59;
+  --dc-panel: #131c27;
+  color: var(--dc-muted);
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+:is([data-dpr-calendar], [data-dpr-archive], [data-dpr-period]) :is(button, a) {
+  color: inherit;
+  text-decoration: none;
+  transition:
+    background-color 0.13s,
+    color 0.13s,
+    border-color 0.13s;
+  cursor: pointer;
+  border-radius: 5px;
+}
+:is([data-dpr-calendar], [data-dpr-archive], [data-dpr-period]) :is(button, a):focus-visible {
+  outline: 2px solid var(--dc-focus);
+  outline-offset: 1px;
+}
+[data-dpr-calendar] {
+  margin: 12px 8px 6px;
+  border-top: 1px solid var(--dc-line);
+  padding-top: 12px;
+}
+[data-dpr-calendar] > header,
+[data-dpr-calendar] > footer,
+[data-dpr-months] header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+[data-dpr-calendar] > header {
+  margin-bottom: 8px;
+  color: var(--dc-fg);
+}
+[data-dpr-calendar] button,
+[data-dpr-period] button {
+  min-height: 26px;
+  min-width: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+:is([data-dpr-calendar], [data-dpr-period]) button:disabled {
+  color: #586880;
+  cursor: default;
+}
+:is([data-dpr-calendar], [data-dpr-period]) button:enabled:hover {
+  color: var(--dc-fg);
+  background: var(--dc-active);
+}
+[data-dpr-calendar] > footer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 9px 1px 0;
+  font-size: 12px;
+}
+[data-dpr-calendar] > footer span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+[data-dpr-grid] {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+  gap: 4px;
+}
+[data-dpr-grid="compact"] {
+  gap: 3px 1px;
+  font-size: 12px;
+}
+[data-dpr-grid] > div > :is(a, span) {
+  display: flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 1px;
+  border: 1px solid transparent;
+  height: 56px;
+  border-radius: 5px;
+}
+[data-dpr-grid="compact"] > div > :is(a, span) {
+  height: 28px;
+}
+[data-dpr-grid] > div > span {
+  color: #66768d;
+}
+[data-dpr-grid] > [data-missing="true"] > span {
+  border: 1px dashed #40546b;
+  color: var(--dc-muted);
+}
+[data-dpr-grid] small {
+  font-size: 12px;
+}
+[data-dpr-grid] > div > a {
+  background: var(--dc-soft);
+  border-color: var(--dc-line);
+  color: #c7d6e8;
+}
+[data-dpr-grid="compact"] > div > a {
+  background: transparent;
+  border-color: transparent;
+  padding-bottom: 4px;
+}
+[data-dpr-grid] [data-state],
+[data-dpr-calendar] footer [data-state] {
+  --dc-status: #70c7a2;
+}
+:is([data-dpr-grid], [data-dpr-calendar] footer) [data-state="collect"] {
+  --dc-status: #8dbfff;
+}
+:is([data-dpr-grid], [data-dpr-calendar] footer) [data-state="wait"] {
+  --dc-status: #e8ba66;
+}
+:is([data-dpr-grid], [data-dpr-calendar] footer) [data-state="off"] {
+  --dc-status: #8397b1;
+}
+[data-dpr-grid] > div > a[data-state="off"] {
+  color: #96abc4;
+  background: transparent;
+}
+[data-dpr-grid] > div > a::after,
+[data-dpr-calendar] footer span::before {
+  content: "";
+  display: block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background-color: var(--dc-status);
+}
+[data-dpr-grid] > div > a::after {
+  position: absolute;
+  right: 7px;
+  top: 7px;
+}
+[data-dpr-grid="compact"] > div > a::after {
+  right: auto;
+  top: auto;
+  bottom: 2px;
+  width: 4px;
+  height: 4px;
+}
+[data-dpr-grid] > div > a:is(:hover, [aria-current="date"]) {
+  background: var(--dc-active);
+  color: var(--dc-fg);
+  border-color: var(--dc-focus);
+}
+[data-dpr-archive],
+[data-dpr-period] {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 0 8px 16px;
+}
+[data-dpr-archive] > header,
+[data-dpr-period] > header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-height: 54px;
+  padding: 8px 4px;
+}
+:is([data-dpr-archive], [data-dpr-period]) h1 {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--dc-fg);
+}
+:is([data-dpr-archive], [data-dpr-period]) h2 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--dc-fg);
+}
+[data-dpr-months] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 540px), 1fr));
+  gap: 8px;
+}
+[data-dpr-months] > section,
+[data-dpr-period] > section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 10px;
+  background: var(--dc-panel);
+  border: 1px solid #344760;
+  min-width: 0;
+}
+[data-dpr-months] em {
+  font-style: normal;
+  color: #efc066;
+}
+[data-dpr-leads] {
+  display: grid;
+  gap: 4px;
+  list-style: none;
+  border-top: 1px solid var(--dc-line);
+  padding-top: 12px;
+}
+[data-dpr-leads] li {
+  min-width: 0;
+}
+[data-dpr-leads] a {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 6px 8px;
+}
+[data-dpr-leads] a:hover {
+  background-color: var(--dc-active);
+  color: var(--dc-fg);
+}
+[data-dpr-leads] time {
+  font-family: ui-monospace, monospace;
+  color: #bed0e3;
+}
+[data-dpr-leads] span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+[data-dpr-leads] b {
+  font-weight: 500;
+  color: var(--dc-focus);
+  margin-right: 4px;
+}
+[data-dpr-period] header button,
+[data-dpr-period] p button {
+  padding: 4px 9px;
+  border: 1px solid #344760;
+  background: var(--dc-soft);
+}
+[data-dpr-period] header > div {
+  display: flex;
+  gap: 4px;
+}
+[data-dpr-period] header [aria-pressed="true"] {
+  color: var(--dc-fg);
+  background: var(--dc-active);
+  border-color: var(--dc-focus);
+}
+[data-dpr-period] > p {
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid #755629;
+  background: #2b2318;
+  color: #f3d79c;
+  margin-bottom: 10px;
+}
+[data-dpr-reader] {
+  display: grid;
+  grid-template-columns: minmax(350px, 420px) minmax(0, 1fr);
+  gap: 8px;
+  min-height: 560px;
+  height: calc(100dvh - 150px);
+  margin-bottom: 12px;
+}
+[data-dpr-reader] > * {
+  overflow: auto;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 10px;
+  border: 1px solid #344760;
+  background: var(--dc-panel);
+}
+[data-dpr-reader] > ol {
+  padding: 6px;
+}
+[data-dpr-reader] li button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) 52px;
+  text-align: left;
+  gap: 8px;
+  padding: 10px 8px;
+  align-items: start;
+}
+[data-dpr-reader] li button[aria-current="true"] {
+  background: var(--dc-active);
+}
+[data-dpr-reader] li button span {
+  color: var(--dc-fg);
+  font-weight: 500;
+  font-size: 14px;
+}
+[data-dpr-reader] li button strong {
+  color: var(--dc-focus);
+  text-align: right;
+}
+[data-dpr-reader] li button small {
+  display: block;
+  margin-top: 6px;
+  color: var(--dc-muted);
+  font-weight: 400;
+  font-size: 12px;
+}
+
+[data-dpr-months]:has(> section:only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-dpr-months] > section:only-child [data-dpr-leads] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+[data-dpr-months] > section:only-child [data-dpr-grid] > div > :is(a, span) {
+  height: 66px;
+}
+
+nav [data-dpr-calendar] {
+  flex: none;
+  margin-inline: 0;
+  padding-inline: 2px;
+}
+nav [data-dpr-calendar] :is(button, a) {
+  height: 28px;
+  padding: 0;
+  gap: 0;
+  min-width: 0;
+  border: 1px solid transparent;
+}
+nav [data-dpr-calendar] header button {
+  width: 26px;
+  height: 26px;
+}
+nav [data-dpr-calendar] a {
+  padding-bottom: 4px;
+}
+nav [data-dpr-calendar] a[aria-current="date"] {
+  border-color: var(--dc-focus);
+}
+main > :is([data-dpr-archive], [data-dpr-period]) {
+  padding-inline: 0;
+}
+#pick-date [data-dpr-calendar] {
+  padding-top: 0;
+  border-top: 0;
+}
+[data-dpr-reader] > div > a {
+  display: block;
+  padding: 10px 16px;
+  color: var(--dc-focus);
+  border-bottom: 1px solid var(--dc-line);
+}

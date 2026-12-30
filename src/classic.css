@@ -1,0 +1,525 @@
+.classic {
+  --line: #283749;
+  --border: #36485e;
+  --fg: #e6edf5;
+  --soft: #b8c5d6;
+  --mute: #a0b0c5;
+  --blue: #91bff9;
+  --bg: #0c1118;
+  --box: #131c27;
+  --active: #233d59;
+  height: 100dvh;
+  display: grid;
+  grid-template: 48px minmax(0, 1fr) 26px /200px minmax(0, 1fr);
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  transition: grid-template-columns 0.18s ease-out;
+}
+.classic.rail {
+  grid-template-columns: 54px minmax(0, 1fr);
+}
+.classic.rail > nav span {
+  display: none;
+}
+.classic .row,
+.classic .pills,
+.classic .brand,
+.classic .find,
+.classic .local-search,
+.classic > nav > :is(button, a),
+.classic :is(.row, .pills, .bar, .pick-day) > :is(button, a) {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.classic :is(button, a) {
+  cursor: pointer;
+  transition:
+    background-color 0.14s,
+    color 0.14s;
+}
+.classic button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.classic :is(.row, .pills, .bar, .pick-day) > :is(button, a),
+.classic > nav > :is(button, a) {
+  padding: 5px 9px;
+  border-radius: 6px;
+  color: var(--soft);
+  white-space: nowrap;
+}
+.classic :is(.row, .pills, .bar) svg,
+.classic > nav svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.classic :is(.bar, .row, nav, .pills) :is(button:enabled, a):hover {
+  background: #253448;
+  color: white;
+}
+.classic :is(.pills, .row) button[aria-pressed="true"],
+.classic > nav > a[aria-current] {
+  background: var(--active);
+  color: var(--fg);
+}
+.classic .bar {
+  grid-column: 1/-1;
+  border-bottom: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: 1fr 420px 1fr;
+  padding: 0 12px;
+  align-items: center;
+}
+.classic .bar .brand {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--fg);
+  width: max-content;
+  padding: 0;
+}
+.classic .brand svg {
+  color: var(--blue);
+  background: var(--box);
+  padding: 4px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+}
+.classic :is(.find, .pills, .local-search, select) {
+  background: #080d13;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 10px;
+  color: var(--soft);
+  font-size: 13px;
+  height: 32px;
+}
+.classic input[type="search"] {
+  width: 0;
+  flex: 1;
+  outline: none;
+}
+.classic :is(.local-search, .find):focus-within {
+  border-color: var(--blue);
+}
+.classic kbd {
+  font: 11px monospace;
+  border: 1px solid var(--border);
+  padding: 2px 5px;
+  color: var(--soft);
+  border-radius: 4px;
+}
+.classic .actions {
+  justify-self: end;
+  gap: 3px;
+}
+.classic .pills {
+  padding: 3px;
+  width: max-content;
+  gap: 2px;
+  height: 34px;
+}
+.classic .pills button {
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid transparent;
+}
+.classic .pills button[aria-pressed="true"] {
+  border-color: #7c99b7;
+}
+.classic .pills span {
+  color: var(--mute);
+  font-size: 12px;
+}
+.classic > nav {
+  grid-row: 2/-1;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  border-right: 1px solid var(--line);
+  gap: 2px;
+  overflow: hidden;
+}
+.classic > nav > :is(button, a) {
+  height: 36px;
+  border-left: 3px solid transparent;
+  gap: 10px;
+  padding: 5px 10px;
+}
+.classic > nav a[aria-current] {
+  border-color: var(--blue);
+  font-weight: 600;
+}
+.classic > nav .nav-shrink {
+  margin-top: auto;
+}
+.classic > nav > button:last-child {
+  font-size: 12px;
+  height: 24px;
+  padding: 0 5px;
+}
+.classic > main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 8px 8px;
+  overflow: hidden;
+}
+.classic .daily-header {
+  height: 60px;
+  flex: none;
+  padding: 0 4px;
+  gap: 4px;
+}
+.classic .daily-header h1 {
+  font-size: 22px;
+  font-weight: 700;
+  margin-right: 10px;
+}
+.classic .push {
+  margin-left: auto;
+}
+.classic .faint,
+.classic > footer {
+  color: var(--mute);
+  font-size: 13px;
+}
+.classic .tag,
+.classic .arxiv {
+  background: #253345;
+  color: var(--blue);
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 12px;
+  margin-right: 6px;
+}
+.classic .arxiv {
+  background: #2a2d40;
+  color: #d9b4ff;
+  margin-right: 0;
+}
+.classic .row .rim,
+.classic .links a {
+  background: #1c2735;
+  border: 1px solid #8295ae;
+  color: var(--fg);
+}
+.classic .daily-header button.rim {
+  width: 32px;
+  height: 32px;
+  justify-content: center;
+  padding: 0;
+}
+.classic .pick-day button {
+  anchor-name: --calendar;
+}
+.classic #pick-date {
+  position: fixed;
+  position-anchor: --calendar;
+  top: anchor(bottom, 100px);
+  left: anchor(left, 480px);
+  margin: 4px 0 0;
+  border-radius: 10px;
+  background: var(--box);
+  box-shadow: 0 12px 36px #0008;
+}
+.classic .box {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--box);
+  min-width: 0;
+  min-height: 0;
+}
+.classic .workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 8px;
+}
+.classic .reader,
+.classic .choices {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.classic .reader {
+  flex: 1;
+}
+.classic .choices {
+  flex: none;
+  width: 420px;
+}
+.classic .filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.classic .local-search,
+.classic select {
+  border-color: #8295ae;
+}
+.classic .local-search {
+  flex: 1;
+}
+.classic .local-search + select {
+  width: 180px;
+}
+.classic .filters label:not(.local-search) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.classic .filters label select {
+  height: 28px;
+  padding: 1px 6px;
+}
+.classic .story-list,
+.classic .reading,
+.classic .sources {
+  overflow: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #394e66 transparent;
+}
+.classic .story-list {
+  padding: 6px;
+  flex: 1;
+}
+.classic .story-list button {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  gap: 4px;
+  text-align: left;
+  width: 100%;
+  padding: 10px 8px;
+  border-radius: 6px;
+  margin-bottom: 2px;
+  position: relative;
+}
+.classic .story-list button:hover {
+  background: #1a2b3e;
+}
+.classic .story-list button[aria-current] {
+  background: var(--active);
+}
+.classic .story-list button[aria-current]:before {
+  content: "";
+  position: absolute;
+  inset: 8px auto 8px 0;
+  width: 2px;
+  background: var(--blue);
+}
+.classic .story-list .mark {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  font-size: 12px;
+  gap: 6px;
+  padding-top: 6px;
+  color: var(--mute);
+}
+.classic .mark i {
+  border-radius: 50%;
+  background: var(--blue);
+  width: 6px;
+  height: 6px;
+}
+.classic .mark svg {
+  width: 14px;
+  height: 14px;
+}
+.classic .story-list strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 22px;
+}
+.classic .story-list :is(em, small) {
+  display: block;
+  font-size: 13px;
+  font-style: normal;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--mute);
+  margin-top: 4px;
+}
+.classic .story-list small {
+  font-size: 12px;
+}
+.classic .story-list small span {
+  color: #d3acfc;
+}
+.classic .reader-bar {
+  height: 40px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--mute);
+  flex: none;
+  background: linear-gradient(#1b2532, #161f2a);
+}
+.classic .reading {
+  flex: 1;
+  padding: 24px 32px 44px;
+  font-size: 16px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+  user-select: text;
+  animation: reader-in 0.18s ease-out;
+}
+@keyframes reader-in {
+  from {
+    opacity: 0.5;
+    transform: translateY(4px);
+  }
+}
+.classic .reading h2 {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.4;
+  margin: 12px 0;
+}
+.classic .reading h3,
+.classic .sources h2 {
+  font-size: 16px;
+  font-weight: 650;
+  margin: 20px 0 10px;
+}
+.classic .reading p {
+  white-space: pre-line;
+}
+.classic .reading .faint a,
+.classic .source-row a {
+  color: #70dbd4;
+  padding: 0;
+}
+.classic .reading .links {
+  flex-wrap: wrap;
+  font-size: 14px;
+  line-height: 20px;
+  margin: 16px 0 24px;
+}
+.classic .links a.primary {
+  background: linear-gradient(#91bff9, #6ca2e5);
+  color: #081625;
+  font-weight: 700;
+}
+.classic .links a.primary:hover {
+  background: #a9cffd;
+}
+.classic .axis-bars {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 13px 20px;
+  padding: 16px;
+  border-radius: 10px;
+  background: #0e151e;
+  border: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--soft);
+}
+.classic .axis-bars progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  margin-top: 5px;
+}
+.classic progress {
+  appearance: none;
+  border: none;
+  border-radius: 4px;
+  background: #263448;
+  overflow: hidden;
+}
+.classic progress::-webkit-progress-bar {
+  background: #263448;
+}
+.classic progress::-webkit-progress-value {
+  background: var(--blue);
+  border-radius: 4px;
+}
+.classic progress::-moz-progress-bar {
+  background: var(--blue);
+  border-radius: 4px;
+}
+.classic .daily-header .push {
+  margin-left: auto;
+}
+.classic .daily-header .push + button {
+  margin-left: 10px;
+}
+.classic .axes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.classic .axes > div {
+  background: #0e151e;
+  border: 1px solid var(--line);
+  padding: 12px 16px;
+  border-radius: 8px;
+}
+.classic .axes b {
+  color: var(--blue);
+}
+.classic .axes p {
+  font-size: 14px;
+  margin-top: 4px;
+  color: #c8d5e6;
+}
+.classic .empty {
+  padding: 48px;
+  text-align: center;
+  color: var(--soft);
+}
+.classic .sources {
+  padding: 0 24px 20px;
+}
+.classic .source-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 2fr 1fr;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.classic > footer {
+  grid-column: 2;
+  border-top: 1px solid var(--line);
+  padding: 0 12px;
+  font-size: 12px;
+}
+.classic > footer svg:first-child {
+  color: #94daad;
+}
+.classic .keyhelp {
+  position: fixed;
+  right: 24px;
+  top: 46px;
+  z-index: 9;
+  padding: 14px 22px;
+  line-height: 2;
+  box-shadow: 0 8px 32px #0009;
+}
+.classic .keyhelp button {
+  float: right;
+}
+.story-list progress {
+  width: 36px;
+  height: 5px;
+  accent-color: var(--blue);
+  vertical-align: middle;
+}

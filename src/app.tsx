@@ -1,254 +1,404 @@
+import { Tooltip } from "radix-ui";
 import {
+  Activity,
+  Archive as ArchiveIcon,
   Bookmark,
-  BookOpen,
-  CalendarDays,
-  ChartNoAxesCombined,
-  Columns2,
+  CalendarRange,
+  ChevronLeft,
+  ChevronRight,
+  FileCode,
   FileText,
-  Globe,
-  ListOrdered,
+  Keyboard,
   Newspaper,
-  RefreshCw,
+  PanelLeftClose,
+  PanelLeftOpen,
   Search,
-  Telescope,
+  CheckCircle2,
+  Clock,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
+import { useIndex, useReports, refresh } from "./data/store";
 import { useShelves } from "./data/shelves";
-import { refresh, useIndex, useReports } from "./data/store";
-import { type Day, collectionStatus, dayPath, label, number, weekDay } from "./data/types";
+import { collectionStatus, dayPath, number, type Source, type Day } from "./data/types";
+import { useRemembered } from "./ui/remember";
+import { useParam, usePath, navigate } from "./ui/route";
+import { useKeys } from "./ui/keys";
+import { NoticeStack } from "./ui/toasts";
+import { Daily } from "./screens/daily";
 import { DailyProgress } from "./screens/progress";
-import { Library } from "./screens/library";
 import { Compare } from "./screens/compare";
-import { Button, Link } from "./ui/controls";
-import { Page, Panel } from "./ui/layout";
-import { buttonLook } from "./ui/look";
-import { usePath } from "./ui/route";
-import { type Place, Reading, Shell } from "./ui/shell";
-import { EmptyState, Failure, SkeletonRows } from "./ui/states";
+import { Calendar } from "./Calendar";
+import { Archive } from "./Archive";
+import { Period } from "./Period";
 
-const SceneCanvas = lazy(() => import("./scenes/scene-canvas"));
-const names = {
-  papers: "論文日報",
-  articles: "技術文章",
-  search: "跨日搜尋",
-  saved: "我的收藏",
-  compare: "並排比較",
-  week: "每週回顧",
-  month: "整月回顧",
-};
-const pages = Object.keys(names);
-export type View = keyof typeof names;
-const valid = (view: string): view is View => pages.includes(view);
-
-function monday(day: string) {
-  const date = new Date(day + "T00:00:00Z");
-  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
-  return date.toISOString().slice(0, 10);
-}
-function inScope(view: View, days: Day[], day: Day, items: string[]) {
-  switch (view) {
-    case "papers":
-    case "articles":
-      return [day];
-    case "week":
-      return days.filter((d) => monday(d.date) === monday(day.date));
-    case "month":
-      return days.filter((d) => d.date.startsWith(day.date.slice(0, 7)));
-    case "saved":
-    case "compare": {
-      const dates = new Set(items.map((item) => item.slice(0, 10)));
+export type View = "papers" | "articles" | "week" | "month" | "compare" | "search" | "saved" | "archive" | "sources";
+const menu = [
+  ["papers", "日報", "Daily", Newspaper],
+  ["archive", "封存", "Archive", ArchiveIcon],
+  ["week", "週報與月報", "Reports", CalendarRange],
+  ["search", "搜尋", "Search", Search],
+  ["saved", "收藏", "Saved", Bookmark],
+  ["sources", "來源狀態", "Sources", Activity],
+] as const;
+export function App() {
+  const [, section = "", date] = usePath().split("/");
+  const [lang, setLang] = useRemembered<"zh" | "en">("daily.language", "zh");
+  const [rail, setRail] = useRemembered("daily.rail", false);
+  const [help, setHelp] = useState(false);
+  const { days, loaded, error } = useIndex();
+  const current = days.find((d) => d.date === date) ?? days[0];
+  const shelves = useShelves();
+  const [q] = useParam("q");
+  const [term, setTerm] = useState(q ?? "");
+  const searchRef = useRef<HTMLInputElement>(null);
+  const en = lang === "en";
+  const t = (zh: string, eng: string) => (en ? eng : zh);
+  const active =
+    section === "articles"
+      ? "papers"
+      : section === "month"
+        ? "week"
+        : section === "compare"
+          ? "saved"
+          : section || "papers";
+  const name = menu.find((row) => row[0] === active) ?? menu[0];
+  const scope = useMemo(() => {
+    if (!current) return [];
+    if (active === "search") return days;
+    if (active === "saved") {
+      const dates = new Set((section === "compare" ? shelves.compare : shelves.saved).map((k) => k.slice(0, 10)));
       return days.filter((d) => dates.has(d.date));
     }
-    case "search":
-      return days;
-  }
-}
-
-export function App() {
-  const path = usePath();
-  const [, section = "", requested] = path.split("/");
-  const view = valid(section) ? section : "papers";
-  const across = view !== "papers" && view !== "articles";
-  const { days, loading, error, loaded } = useIndex();
-  const day = requested === undefined ? days[0] : days.find((d) => d.date === requested);
-  const shelves = useShelves();
-  const selected = view === "compare" ? shelves.compare : shelves.saved;
-  const scope = useMemo(() => (day ? inScope(view, days, day, selected) : []), [days, day, view, selected]);
-  const { stories, failed, pending, retry } = useReports(scope);
-  const current = day?.date ?? "";
-  const article = view === "articles";
+    if (active === "week" || active === "archive") return [];
+    return [current];
+  }, [current, section, active, days, shelves.saved, shelves.compare]);
+  const report = useReports(scope);
+  const day = current?.date ?? "";
+  const go = (value: string) => {
+    navigate(active === "sources" ? "/sources/" + value : dayPath(value, section === "articles"));
+  };
+  const at = current ? days.indexOf(current) : -1;
+  const jump = (index: number) => {
+    const d = days[index];
+    if (d) go(d.date);
+  };
+  const find = () => {
+    searchRef.current?.focus();
+    searchRef.current?.select();
+  };
+  useKeys({
+    "mod+k": find,
+    "?": () => {
+      setHelp(!help);
+    },
+    escape: () => {
+      setHelp(false);
+    },
+    "[": () => {
+      jump(at + 1);
+    },
+    "]": () => {
+      jump(at - 1);
+    },
+  });
   useEffect(() => {
-    document.title = names[view] + (day && !across ? " · " + day.date : "") + " | 每日論文報";
-  }, [view, day, across]);
-  const calendar = days.some((d) => d.progress?.calendar === true);
-  const places: Place[] = [
-    { href: dayPath(current), label: names.papers, icon: ListOrdered, count: day?.papers ?? 0 },
-    { href: dayPath(current, true), label: names.articles, icon: Globe, count: day?.articles ?? 0 },
-    { href: "/search", label: names.search, icon: Search },
-    { href: "/saved", label: names.saved, icon: Bookmark, count: shelves.saved.length },
-    { href: "/compare", label: names.compare, icon: Columns2, count: shelves.compare.length },
-    { href: "/week/" + current, label: names.week, icon: ChartNoAxesCombined },
-    { href: "/month/" + current, label: names.month, icon: Telescope },
-    ...(calendar
-      ? [
-          { href: "./collection/", label: "收集進度", icon: CalendarDays },
-          { href: "./sample/", label: "單篇測試", icon: BookOpen },
-        ]
-      : []),
-    ...days.map(({ date, papers, articles }) => ({
-      label: date.slice(5).replace("-", " / ") + "　" + (papers === 0 ? "休刊" : weekDay(date)),
-      href:
-        "/" + (article ? "articles" : view === "week" || view === "month" ? view : "papers") + "/" + date + "?archive",
-      icon: FileText,
-      count: article || papers === 0 ? articles : papers,
-      group: { icon: CalendarDays, label: date.slice(0, 4) + " 年 " + date.slice(5, 7) + " 月" },
-    })),
-  ];
-  const active = places[pages.indexOf(view)]?.href ?? "/";
-  const status = (
-    <>
-      {!across && day && (
-        <Reading icon={CalendarDays} label={day.papers === 0 ? "休刊日" : "公告日"} value={day.date} />
-      )}
-      {!across && day && (
-        <Reading
-          icon={BookOpen}
-          label={day.mode === "preview" && day.progress?.calendar === true ? collectionStatus(day) : label[day.mode]}
-          tone={day.mode.endsWith("preview") ? "warning" : "action"}
-        />
-      )}
-      {across && scope.length > 0 && (
-        <Reading
-          icon={CalendarDays}
-          label="收錄範圍"
-          value={(scope.at(-1)?.date ?? "") + " — " + (scope[0]?.date ?? "")}
-        />
-      )}
-      {across && scope.some((d) => d.mode.endsWith("preview")) && (
-        <Reading icon={BookOpen} label="內網預覽" tone="warning" />
-      )}
-      {!across && day && day.papers > 0 && <Reading icon={FileText} label="收集論文" value={number(day.candidates)} />}
-      {!across && day?.progress?.stage === "collect" && day.papers > 0 && (
-        <>
-          {(day.progress.initial ?? 0) > 0 && (
-            <Reading icon={BookOpen} label="初評" value={number(day.progress.initial ?? 0)} />
-          )}
-          {(day.progress.unrated ?? 0) > 0 && (
-            <Reading icon={FileText} label="未評" value={number(day.progress.unrated ?? 0)} />
-          )}
-          <Reading icon={Search} label="已查機構" value={number(day.progress.bylines ?? 0)} />
-        </>
-      )}
-      {!across && day?.progress?.stage === "second" && (
-        <Reading
-          icon={BookOpen}
-          label="已翻譯"
-          value={number(day.progress.translations ?? 0) + " / " + number(day.progress.translation_target ?? day.papers)}
-        />
-      )}
-      {!across && day && day.reviewed > 0 && (
-        <Reading icon={ListOrdered} label="已讀全文" value={number(day.reviewed)} />
-      )}
-      {day && <Reading icon={Newspaper} label={calendar ? "收錄天數" : "公告日數"} value={number(days.length)} />}
-      <Button
-        variant="quiet"
-        icon={RefreshCw}
-        size="icon-sm"
-        aria-label="更新日報清單"
-        pending={loading}
-        onClick={() => {
-          void refresh();
-        }}
-      />
-      {day?.progress && <DailyProgress date={day.date} days={days} />}
-    </>
-  );
+    document.title = name[en ? 2 : 1] + " · " + day + " | " + (en ? "Paper Daily" : "論文日報");
+  }, [en, name, day]);
+  const currentDate = day
+    ? new Date(day + "T12:00:00").toLocaleDateString(en ? "en-US" : "zh-TW", { weekday: en ? "short" : "narrow" })
+    : "";
   return (
-    <Shell
-      path={active}
-      places={places}
-      link={DayLink}
-      name="每日論文報"
-      status={status}
-      scene={
-        <Suspense>
-          <SceneCanvas
-            view={pages.indexOf(view)}
-            activity={pending > 0 ? "busy" : "idle"}
-            successes={shelves.saved.length}
-            light={0.8}
-          />
-        </Suspense>
-      }
-    >
-      {!day || (!valid(section) && section !== "" && requested === undefined) || path.split("/").length > 3 ? (
-        <Page title="每日論文報">
-          <Panel>
-            {!loaded && !error ? (
-              <SkeletonRows label="讀取公告日" />
-            ) : error ? (
-              <Failure title="無法讀取日報" body="目前連不上日報清單。">
-                <Button
-                  onClick={() => {
-                    void refresh();
-                  }}
-                >
-                  重試
-                </Button>
-              </Failure>
-            ) : days.length === 0 ? (
-              <EmptyState title="尚無已發佈的日報" body="日報完成後會出現在這裡。">
-                <Button
-                  onClick={() => {
-                    void refresh();
-                  }}
-                >
-                  重新整理
-                </Button>
-              </EmptyState>
-            ) : (
-              <EmptyState title="找不到這份日報" body="這個網址沒有對應的公告日。">
-                <Link href="/" className={buttonLook("primary")}>
-                  開啟最新日報
-                </Link>
-              </EmptyState>
-            )}
-          </Panel>
-        </Page>
-      ) : view === "compare" ? (
-        <Compare stories={stories} shelves={shelves} pending={pending} failed={failed} retry={retry} />
-      ) : (
-        <Library
-          view={view}
-          title={names[view]}
-          day={day}
-          days={days}
-          scope={scope}
-          stories={stories}
-          shelves={shelves}
-          pending={pending}
-          failed={failed}
-          retry={retry}
-        />
-      )}
-    </Shell>
+    <Tooltip.Provider delayDuration={300} disableHoverableContent>
+      <div className={"classic" + (rail ? " rail" : "")} lang={en ? "en" : "zh-Hant"}>
+        <header className="bar">
+          <a href="#/" className="brand">
+            <FileText /> {t("論文日報", "Paper Daily")}
+          </a>
+          <form
+            className="find"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const typed = term.trim();
+              navigate(days.some((d) => d.date === typed) ? dayPath(typed) : "/search?q=" + encodeURIComponent(typed));
+              searchRef.current?.blur();
+            }}
+          >
+            <Search />
+            <input
+              ref={searchRef}
+              type="search"
+              aria-label={t("搜尋論文或日期", "Search papers or dates")}
+              value={term}
+              onChange={(e) => {
+                setTerm(e.target.value);
+              }}
+              placeholder={t("搜尋論文、文章或日期", "Search papers, articles or dates")}
+            />
+            <kbd>Ctrl</kbd>
+            <kbd>K</kbd>
+          </form>
+          <div className="row actions">
+            <div className="pills">
+              <button
+                type="button"
+                aria-pressed={!en}
+                onClick={() => {
+                  setLang("zh");
+                }}
+              >
+                中文
+              </button>
+              <button
+                type="button"
+                aria-pressed={en}
+                onClick={() => {
+                  setLang("en");
+                }}
+              >
+                EN
+              </button>
+            </div>
+            <button
+              type="button"
+              title={t("快捷鍵", "Shortcuts")}
+              onClick={() => {
+                setHelp(!help);
+              }}
+            >
+              <Keyboard />
+            </button>
+            <a
+              href="https://github.com/DennySORA/daily-paper-report-web"
+              target="_blank"
+              rel="noreferrer"
+              title="GitHub"
+            >
+              <FileCode />
+            </a>
+          </div>
+        </header>
+        <nav aria-label={t("主要導覽", "Navigation")}>
+          {menu.map(([id, zh, eng, Icon]) => (
+            <a
+              key={id}
+              aria-current={name[0] === id ? "page" : undefined}
+              title={t(zh, eng)}
+              href={"#/" + id + "/" + day}
+            >
+              <Icon />
+              <span>{t(zh, eng)}</span>
+            </a>
+          ))}
+          {!rail && current && <Calendar days={days} lang={lang} date={day} />}
+          <button
+            className="nav-shrink"
+            type="button"
+            title={t("切換側欄", "Toggle sidebar")}
+            onClick={() => {
+              setRail(!rail);
+            }}
+          >
+            {rail ? <PanelLeftOpen /> : <PanelLeftClose />}
+            <span>{t("收合側欄", "Collapse sidebar")}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setHelp(!help);
+            }}
+          >
+            <kbd>?</kbd>
+            <span>{t("查看快捷鍵", "Keyboard shortcuts")}</span>
+          </button>
+        </nav>
+        <main>
+          {!current ? (
+            <div className="box empty">
+              {error || (!loaded ? t("讀取中", "Loading") : t("尚無日報", "No daily reports"))}
+              <button
+                type="button"
+                onClick={() => {
+                  void refresh();
+                }}
+              >
+                {t("重新載入", "Retry")}
+              </button>
+            </div>
+          ) : active === "archive" ? (
+            <Archive days={days} date={day} lang={lang} />
+          ) : active === "week" ? (
+            <Period
+              days={days}
+              date={day}
+              lang={lang}
+              period={section === "month" ? "month" : "week"}
+              onPeriod={(kind) => {
+                navigate("/" + kind + "/" + day);
+              }}
+              periods={current.periods === true}
+            />
+          ) : section === "compare" ? (
+            <Compare {...report} shelves={shelves} />
+          ) : (
+            <>
+              <div className="daily-header row">
+                <h1 id="page-title">{active === "papers" ? day + "（" + currentDate + "）" : t(name[1], name[2])}</h1>
+                {active === "papers" && at === 0 && <small className="tag">{t("最新", "Latest")}</small>}
+                {(active === "papers" || active === "sources") && (
+                  <>
+                    <button
+                      type="button"
+                      className="rim"
+                      disabled={!days[at + 1]}
+                      title={t("前一天", "Previous day")}
+                      onClick={() => {
+                        jump(at + 1);
+                      }}
+                    >
+                      <ChevronLeft />
+                    </button>
+                    <DateChoice days={days} date={day} lang={lang} onDate={go} />
+                    <button
+                      type="button"
+                      className="rim"
+                      disabled={at <= 0}
+                      title={t("後一天", "Next day")}
+                      onClick={() => {
+                        jump(at - 1);
+                      }}
+                    >
+                      <ChevronRight />
+                    </button>
+                  </>
+                )}
+                <span className="push faint">
+                  {active === "papers" &&
+                    (current.papers === 0
+                      ? t("休刊日", "No announcement")
+                      : current.mode === "preview"
+                        ? t(
+                            collectionStatus(current),
+                            current.progress?.frozen_at != null
+                              ? "Collection frozen · Waiting for dot"
+                              : "Checking collection · Waiting for dot",
+                          )
+                        : t("全文已讀 ", "Full reviews ") + number(current.reviewed))}
+                </span>
+                {current.progress && !en && <DailyProgress date={day} days={days} />}
+              </div>
+              {active === "sources" ? (
+                <Sources current={current} sources={report.stories[0]?.sources ?? []} en={en} />
+              ) : (
+                <Daily
+                  key={section + day + (q ?? "")}
+                  day={current}
+                  view={active}
+                  article={section === "articles"}
+                  lang={lang}
+                  shelves={shelves}
+                  {...report}
+                />
+              )}
+            </>
+          )}
+        </main>
+        <footer className="row">
+          <CheckCircle2 />
+          {t("收集進度", "Collection")}
+          <Clock />
+          {current?.progress?.frozen_at?.slice(0, 16).replace("T", " ") ?? day}
+          <span>
+            {t("論文 ", "Papers ")}
+            {number(current?.papers ?? 0)} · {t("文章 ", "Articles ")}
+            {number(current?.articles ?? 0)}
+          </span>
+          <a className="push" href={"#/sources/" + day}>
+            {t("來源 ", "Sources ")}
+            {report.stories[0]?.sources?.length ?? "—"}
+          </a>
+        </footer>
+        {help && (
+          <div className="box keyhelp">
+            <button
+              type="button"
+              onClick={() => {
+                setHelp(false);
+              }}
+            >
+              ×
+            </button>
+            <p>Ctrl K · {t("搜尋", "Search")}</p>
+            <p>J / K · {t("下一篇 / 上一篇", "Next / Previous")}</p>
+            <p>[ / ] · {t("前一天 / 後一天", "Previous / Next day")}</p>
+            <p>B · {t("收藏", "Save")}</p>
+          </div>
+        )}
+        <NoticeStack />
+      </div>
+    </Tooltip.Provider>
   );
 }
-
-function DayLink({ href = "", ...props }: React.ComponentProps<"a">) {
-  const path = usePath();
-  if (href.startsWith("./"))
-    return (
-      <a {...props} href={href}>
-        {props.children}
-      </a>
-    );
-  const date = href.endsWith("?archive") ? href.slice(0, -8) : null;
+function DateChoice({
+  days,
+  date,
+  lang,
+  onDate,
+}: {
+  days: Day[];
+  date: string;
+  onDate: (v: string) => void;
+  lang: string;
+}) {
+  const calendarRef = useRef<HTMLDivElement>(null);
   return (
-    <Link
-      {...props}
-      href={date ?? href}
-      className={(props.className ?? "") + (date !== null && path === date ? " bg-brand-blue/10 text-brand-cyan" : "")}
-    />
+    <div className="pick-day">
+      <button type="button" className="rim" title={lang === "en" ? "Calendar" : "月曆"} popoverTarget="pick-date">
+        <CalendarRange />
+      </button>
+      <div id="pick-date" popover="auto" ref={calendarRef}>
+        <Calendar
+          days={days}
+          date={date}
+          lang={lang === "en" ? "en" : "zh"}
+          onDate={(v) => {
+            calendarRef.current?.hidePopover();
+            onDate(v);
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+function Sources({ current, sources, en }: { current: Day; sources: Source[]; en: boolean }) {
+  return (
+    <div className="box sources">
+      <h2 className="row">
+        {current.date}
+        {current.progress?.calendar === true && (
+          <a href="./collection/" className="rim push">
+            {en ? "Collection" : "收集進度"}
+          </a>
+        )}
+      </h2>
+      <div className="source-row">
+        <span>arXiv</span>
+        <span>{number(current.papers)}</span>
+      </div>
+      {sources.map((s) => (
+        <div className="source-row" key={s.source}>
+          <strong>{s.source}</strong>
+          <span>
+            {s.ok ? (s.covered ? (en ? "Complete" : "已核對") : en ? "Pending" : "核對中") : en ? "Failed" : "讀取失敗"}
+          </span>
+          <span>{s.count}</span>
+          <span>{s.fetched?.slice(0, 16).replace("T", " ")}</span>
+          {s.url != null && /^https?:/iu.test(s.url) && (
+            <a href={s.url} target="_blank" rel="noreferrer">
+              {en ? "Source" : "來源"}
+            </a>
+          )}
+        </div>
+      ))}
+    </div>
   );
 }

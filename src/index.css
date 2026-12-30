@@ -15,6 +15,7 @@
  * Utilities outrank the component classes at the end of this file.
  */
 @import "tailwindcss";
+@import "./classic.css" layer(components);
 
 @custom-variant dark (&:where([data-theme="aurora"], [data-theme="aurora"] *));
 

@@ -1,5 +1,8 @@
 export type Mode = "deep" | "abstract" | "preview" | "initial-preview" | "deep-preview";
 export interface Day {
+  lead_title?: string;
+  lead_title_zh?: string;
+  periods?: boolean;
   progress?: {
     stage: "collect" | "first" | "second" | "ready";
     calendar?: boolean;
@@ -46,7 +49,24 @@ export function signals(value: unknown): value is Signal[] {
   );
 }
 
+export interface Notes {
+  insight: string;
+  overview: string;
+  details: string;
+  summary: string;
+  comments: string[];
+}
+export interface Source {
+  source: string;
+  count: number;
+  ok: boolean;
+  covered: boolean;
+  fetched: string | null;
+  url: string | null;
+}
 export interface Paper {
+  title_zh?: string;
+  en?: Notes;
   id: string;
   version: number;
   authors: string[];
@@ -78,12 +98,14 @@ interface Base {
   url: string;
 }
 export interface Digest {
+  sources?: Source[];
   date: string;
   mode: Mode;
   papers: (Base & Paper)[];
   articles: (Base & Article)[];
 }
 export interface Story extends Base {
+  sources?: Source[] | undefined;
   key: string;
   date: string;
   mode: Mode;
@@ -112,6 +134,7 @@ function validIndex(days: unknown): days is Day[] {
 }
 export function parseIndex(value: unknown) {
   if (value !== null && typeof value === "object" && "days" in value && validIndex(value.days)) {
+    if ("periods" in value && value.periods === true) for (const d of value.days) d.periods = true;
     return value.days.sort((a, b) => b.date.localeCompare(a.date));
   }
   throw new Error("日報清單格式不完整");
@@ -172,8 +195,15 @@ export function parseDay(data: unknown, day: Day): Story[] {
   if (!validDigest(data, day)) throw new Error(day.date + " 的篇數或導讀欄位與清單不符");
   const { date, mode } = data;
   return [
-    ...data.papers.map((paper) => ({ ...paper, date, mode, key: date + "~" + paper.id, paper })),
-    ...data.articles.map((article) => ({ ...article, date, mode, key: date + "~" + article.url, article })),
+    ...data.papers.map((paper) => ({ ...paper, date, mode, sources: data.sources, key: date + "~" + paper.id, paper })),
+    ...data.articles.map((article) => ({
+      ...article,
+      date,
+      mode,
+      sources: data.sources,
+      key: date + "~" + article.url,
+      article,
+    })),
   ];
 }
 
@@ -212,6 +242,7 @@ export function textOf(s: Story) {
   const p = s.paper;
   const result = [
     s.title,
+    p?.title_zh,
     s.summary,
     s.date,
     s.article?.source,
