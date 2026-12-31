@@ -129,6 +129,7 @@ function move(event: KeyboardEvent<HTMLAnchorElement>) {
 export function progressStatus(row: Progress, zh: boolean) {
   if (row.collected === null) return zh ? "待公告" : "Upcoming";
   if (row.collected === 0) return zh ? "休刊" : "No issue";
+  if (row.ranked === true) return zh ? "翻譯中" : "Translating";
   if (row.deep > 0) return zh ? "全文評讀中" : "Reviewing";
   if (row.initial >= row.collected) return zh ? "初評完成" : "Screened";
   if (row.initial > 0) return zh ? "初評中" : "Screening";

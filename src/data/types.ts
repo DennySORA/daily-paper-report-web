@@ -139,6 +139,8 @@ export interface Progress {
   deep: number;
   articles: number;
   frozen: boolean;
+  /** The final ranking stands. Only its translation is missing. */
+  ranked?: boolean;
 }
 
 function validProgress(rows: unknown): rows is Progress[] {
