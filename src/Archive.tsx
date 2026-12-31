@@ -44,7 +44,12 @@ export function DailyLeads({ days, ...options }: CalendarProps) {
 export function Archive(props: CalendarProps) {
   const { days, lang, progress = [] } = props;
   const zh = lang === "zh";
-  const months = [...new Set([...progress, ...days].map((d) => d.date.slice(0, 7)))].sort().reverse();
+  // A new month without a paper yet stands below the one that is still being read.
+  const busy = new Set(progress.filter((d) => d.collected).map((d) => d.date.slice(0, 7)));
+  for (const day of days) if (day.papers > 0) busy.add(day.date.slice(0, 7));
+  const months = [...new Set([...progress, ...days].map((d) => d.date.slice(0, 7)))].sort(
+    (a, b) => Number(busy.has(b)) - Number(busy.has(a)) || b.localeCompare(a),
+  );
   const selected = progress.find((row) => row.date === props.date);
   const published = days.find((d) => d.date === props.date);
   const releases = days.filter((d) => d.papers > 0).length;
