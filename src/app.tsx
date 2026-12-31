@@ -304,6 +304,7 @@ export function App() {
           ) : active === "week" ? (
             <Period
               days={days}
+              progress={progress}
               date={day}
               lang={lang}
               period={section === "month" ? "month" : "week"}

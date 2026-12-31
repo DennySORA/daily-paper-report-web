@@ -5,7 +5,7 @@ import { Reading } from "./screens/daily";
 import { useKeys } from "./ui/keys";
 import { DailyLeads } from "./Archive";
 import type { CalendarProps } from "./Calendar";
-import { type Story, number, parseDay, score } from "./data/types";
+import { type Story, number, parseDay } from "./data/types";
 import { navigate, useParam } from "./ui/route";
 import "./calendar.css";
 
@@ -102,7 +102,7 @@ function PeriodReading({ stories, lang }: { stories: Story[]; lang: CalendarProp
                     {story.date} · {zh ? "當日" : "Day"} #{String(story.paper?.initial_rank)}
                   </small>
                 </span>
-                <strong>{story.paper?.score != null ? score(story.paper.score) : "—"}</strong>
+                <strong>{story.paper?.score != null ? story.paper.score.toFixed(2) : "—"}</strong>
               </button>
             </li>
           );
@@ -112,7 +112,7 @@ function PeriodReading({ stories, lang }: { stories: Story[]; lang: CalendarProp
         <a href={"#/papers/" + selected.date + "?open=" + encodeURIComponent(selected.key)}>
           {zh ? "回到原日報" : "Open daily report"} · {selected.date}
         </a>
-        <Reading story={selected} lang={lang} shelves={shelves} />
+        <Reading story={selected} lang={lang} shelves={shelves} period />
       </div>
     </div>
   );
@@ -165,7 +165,7 @@ function Pending({ lang }: Pick<PeriodProps, "lang">) {
 }
 
 export function Period({ period, onPeriod, periods, ...props }: PeriodProps) {
-  const { days, date, lang } = props;
+  const { days, date, lang, progress = [] } = props;
   const zh = lang === "zh";
   const groups = Map.groupBy(days, (d) => startOf(d.date, period));
   const keys = Array.from(groups.keys()).sort((a, b) => b.localeCompare(a));
@@ -189,8 +189,9 @@ export function Period({ period, onPeriod, periods, ...props }: PeriodProps) {
   const end = new Date(current + "T00:00:00Z");
   if (period === "week") end.setUTCDate(end.getUTCDate() + 6);
   else end.setUTCMonth(end.getUTCMonth() + 1, 0);
-  const announcements = scope.filter((d) => d.papers > 0);
-  const included = announcements.filter((d) => d.mode === "deep").length;
+  const included = scope.filter((d) => d.papers > 0 && d.mode === "deep").length;
+  // A day without an announcement has collected 0. The days that are still being read count as well.
+  const announced = progress.filter((d) => startOf(d.date, period) === current && d.collected !== 0).length;
   const available = periods ?? days.some((d) => d.periods === true);
   return (
     <div data-dpr-period="">
@@ -242,7 +243,7 @@ export function Period({ period, onPeriod, periods, ...props }: PeriodProps) {
         </button>
         <span>
           {zh ? "日報已完成 " : "Daily reports ready "}
-          {number(included)} / {number(announcements.length)}
+          {number(included)} / {number(Math.max(announced, included))}
         </span>
       </header>
       {available ? (

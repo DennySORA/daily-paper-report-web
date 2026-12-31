@@ -440,11 +440,14 @@ export function Reading({
   lang,
   shelves,
   sample,
+  period = false,
 }: {
   story: Story;
   lang: Lang;
   shelves: Shelves;
   sample?: Sample | undefined;
+  /** In a weekly or monthly report the earlier rank is that of its own day. */
+  period?: boolean;
 }) {
   const t = say(lang);
   const p = s.paper;
@@ -605,7 +608,8 @@ export function Reading({
             p.initial_score != null &&
             (p.initial_rank !== p.rank || p.initial_score !== p.score) && (
               <span className="faint">
-                {t("初評", "Initial")} #{p.initial_rank} · {score(p.initial_score)} → #{p.rank}
+                {period ? t("當日", "That day") : t("初評", "Initial")} #{p.initial_rank} · {score(p.initial_score)} →{" "}
+                {period && t("本期 ", "this report ")}#{p.rank}
               </span>
             )}
           {p.breakdown && p.breakdown.length > 0 && (
