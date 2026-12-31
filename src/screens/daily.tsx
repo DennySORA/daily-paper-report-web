@@ -628,6 +628,14 @@ export function Reading({
           )}
         </div>
       )}
+      {period && (
+        <p className="faint">
+          {t(
+            "分數是這一期重新打的，評語和心得是當天讀完全文時寫的。",
+            "The scores are new for this report. The review was written when the full text was read that day.",
+          )}
+        </p>
+      )}
       {axes && axes.length > 0 && (
         <>
           <div className="axis-bars">
