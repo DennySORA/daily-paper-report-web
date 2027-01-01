@@ -28,7 +28,7 @@ interface Row {
 interface Status {
   updated: string;
   paused_until: string | null;
-  backup: { pushed: string | null; verified: string | null; bytes: number } | null;
+  backup: { pushed: string | null; verified: string | null; bytes: number; stopped?: boolean } | null;
   days: Row[];
 }
 function isStatus(s: unknown): s is Status {
@@ -191,7 +191,10 @@ function Board({ status, date, calendar, lang }: { status: Status; date: string;
         {backup && (
           <>
             <span>
-              {t("加密備份", "Encrypted backup")} {number(backup.bytes)} {t("位元組", "bytes")}
+              {backup.stopped
+                ? t("加密備份已停用，最後一份", "Encrypted backup stopped, last copy")
+                : t("加密備份", "Encrypted backup")}{" "}
+              {number(backup.bytes)} {t("位元組", "bytes")}
             </span>
             <span>
               {t("上傳", "Uploaded")} {stamp(backup.pushed, lang)}
