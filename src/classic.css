@@ -17,7 +17,8 @@
     14px/1.5 system-ui,
     sans-serif;
   font-variant-numeric: tabular-nums;
-  overflow: hidden;
+  /* Hidden could still be scrolled by a script, and then the whole page stood 2 px higher. */
+  overflow: clip;
   transition: grid-template-columns 0.18s ease-out;
 }
 .classic.rail {
@@ -364,6 +365,74 @@
 .classic .story-list small span {
   color: #d3acfc;
 }
+.classic .story-list .said {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 5px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--soft);
+}
+/* What the ratings did not keep stands behind this row. It stays at the top while one scrolls through them. */
+.classic .story-list .others {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  align-items: center;
+  height: 42px;
+  padding: 0 8px;
+  margin: 8px 0 6px;
+  border: 1px solid var(--border);
+  background: linear-gradient(#1f2c3c, #182330);
+  /* Covers the padding of the list, through which the rows would show above it. */
+  box-shadow: 0 -8px var(--box);
+  color: var(--soft);
+  font-size: 13px;
+  overflow-anchor: none;
+}
+.classic .story-list .others:hover {
+  background: #253448;
+  color: white;
+}
+.classic .story-list .others svg {
+  width: 16px;
+  height: 16px;
+  justify-self: center;
+  transform: rotate(-90deg);
+  transition: transform var(--duration-spring-snappy) var(--ease-spring-snappy);
+}
+.classic .story-list .others[aria-expanded="true"] svg {
+  transform: none;
+}
+.classic .story-list .others ~ button {
+  animation:
+    row-in var(--duration-spring-smooth) var(--ease-spring-smooth) calc(min(var(--i), 12) * var(--motion-stagger))
+      backwards,
+    fade-in var(--duration-base) var(--ease-enter) calc(min(var(--i), 12) * var(--motion-stagger)) backwards;
+}
+.classic .story-list .others ~ button strong {
+  color: #cfdae7;
+}
+.classic .story-list .remark {
+  padding: 8px 8px 10px 48px;
+  font-size: 12px;
+  color: var(--mute);
+}
+/* Below the papers it also marks where the articles begin. */
+.classic .story-list button + .remark {
+  margin-top: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.classic .story-list .remark button {
+  display: inline;
+  width: auto;
+  margin: 0 0 0 8px;
+  padding: 0;
+  color: var(--blue);
+}
 .classic .reader-bar {
   height: 40px;
   padding: 0 8px;
@@ -432,6 +501,10 @@
   border: 1px solid var(--line);
   font-size: 13px;
   color: var(--soft);
+}
+/* Six instead of eight fill two rows as well. */
+.classic .axis-bars:has(> :nth-child(6):last-child) {
+  grid-template-columns: repeat(3, 1fr);
 }
 .classic .axis-bars progress {
   display: block;
@@ -631,6 +704,37 @@
 }
 .classic .score-line b {
   font-size: 21px;
+}
+.classic .verdict {
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--blue);
+  border-radius: 8px;
+  background: #0e151e;
+}
+.classic .verdict strong {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--mute);
+}
+.classic .verdict .faint {
+  margin-top: 4px;
+}
+.classic .facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 20px;
+}
+.classic .facts a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #70dbd4;
+}
+.classic .facts svg {
+  width: 15px;
+  height: 15px;
 }
 .classic .alternate {
   margin-top: 16px;

@@ -3,6 +3,7 @@ import {
   Bookmark,
   CheckCircle,
   Circle,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -12,8 +13,19 @@ import {
   PanelLeftOpen,
   Search,
 } from "lucide-react";
-import { useMemo, useEffect, useState, useRef } from "react";
-import { type Notes, type Day, type Story, score, number, textOf, categories } from "../data/types";
+import { Fragment, useMemo, useEffect, useState, useRef, type Ref } from "react";
+import {
+  type Notes,
+  type Day,
+  type Story,
+  score,
+  number,
+  textOf,
+  categories,
+  isBehind,
+  isRated,
+  reviewOf,
+} from "../data/types";
 import { type Shelves, toggle } from "../data/shelves";
 import { useParam, updateQuery } from "../ui/route";
 import { useGrowing } from "../ui/lists";
@@ -107,6 +119,79 @@ function sampleFor(s: Story, sample: Sample | undefined) {
     ? sample
     : undefined;
 }
+const timeOf = (s: Story) => s.article?.published.replace("T", " ").slice(0, 16);
+/** Read in full before what only a beginning stands for, and that before what has no score. */
+function byScore(a: Story, b: Story) {
+  const level = (s: Story) => {
+    const r = reviewOf(s);
+    return r?.score == null ? 2 : r.deep_read === false || isBehind(s) ? 1 : 0;
+  };
+  return level(a) - level(b) || (reviewOf(b)?.score ?? -1) - (reviewOf(a)?.score ?? -1);
+}
+
+function Row({
+  story: s,
+  lang,
+  dated,
+  current,
+  saved,
+  seen,
+  index,
+  ref,
+  onOpen,
+}: {
+  story: Story;
+  lang: Lang;
+  /** Names the day as well, in a list over several days. */
+  dated: boolean;
+  current: boolean;
+  saved: boolean;
+  seen: boolean;
+  /** Its place behind the row that opened it, for the way it comes in. */
+  index: number;
+  ref: Ref<HTMLButtonElement>;
+  onOpen: (key: string) => void;
+}) {
+  const t = say(lang);
+  const p = s.paper;
+  const r = reviewOf(s);
+  const title = titleOf(s, lang);
+  const said = r?.unrated_reason != null ? t("未評", "Unrated") + " · " + r.unrated_reason : s.article?.note;
+  return (
+    <button
+      type="button"
+      ref={ref}
+      style={{ "--i": index }}
+      aria-current={current ? "true" : undefined}
+      onClick={() => {
+        onOpen(s.key);
+      }}
+    >
+      <span className="mark">
+        {r?.rank != null ? "#" + String(r.rank) : p?.place === undefined ? null : t("補讀", "Later")}
+        {saved ? <Bookmark /> : seen ? <CheckCircle /> : <i />}
+      </span>
+      <span>
+        <strong>{title}</strong>
+        <em>{title === s.title ? (p?.authors.join(", ") ?? timeOf(s)) : s.title}</em>
+        <small>
+          {r?.score != null && (
+            <b>
+              <progress max="100" value={r.score} /> {score(r.score)}{" "}
+            </b>
+          )}
+          {/* Says what is not the rule: a paper that nobody read in full, and an article that was read and still not kept. */}
+          {(p ? p.deep_read === false : r?.deep_read === true && isBehind(s)) && <span>{stageOf(s, lang)} · </span>}
+          {dated ? s.date + " · " : ""}
+          {p && <span>arXiv · </span>}
+          {categories(s).join(" · ")}
+        </small>
+        {said !== undefined && said !== "" && <span className="said">{said}</span>}
+      </span>
+    </button>
+  );
+}
+
 export function Daily({
   day,
   view,
@@ -116,8 +201,16 @@ export function Daily({
   stories,
   pending,
   failed,
+  unrated,
   retry,
-}: ListProps & { day: Day; view: string; article: boolean; lang: Lang }) {
+}: ListProps & {
+  day: Day;
+  view: string;
+  article: boolean;
+  lang: Lang;
+  /** Why the ratings of the articles could not be read. */
+  unrated?: string | undefined;
+}) {
   const t = say(lang);
   const [open, setOpen] = useParam("open");
   const [q] = useParam("q");
@@ -150,34 +243,53 @@ export function Daily({
       return s ? [s] : [];
     });
   }, [stories, view, shelves.saved, sample]);
+  // What was saved was picked by hand, so nothing of it hides.
+  const folds = view !== "saved";
   const papers = useMemo(() => base.filter((s) => s.paper).length, [base]);
+  const articles = useMemo(
+    () => base.filter((s) => s.article !== undefined && !(folds && isBehind(s))).length,
+    [base, folds],
+  );
   const group = useMemo(
     () => (tab === "all" ? base : base.filter((s) => (tab === "paper" ? s.paper : s.article))),
     [base, tab],
   );
   const topics = useMemo(() => [...new Set(group.flatMap(categories))].sort(), [group]);
   const seen = useMemo(() => new Set(shelves.read), [shelves.read]);
-  const filtered = useMemo(() => {
-    const terms = query.toLowerCase().split(/\s+/u).filter(Boolean);
-    const rows = group.filter(
+  const terms = useMemo(() => query.toLowerCase().split(/\s+/u).filter(Boolean), [query]);
+  /** Everything that fits, and how much of it stands in front of the row that holds the others. */
+  const [rows, front] = useMemo(() => {
+    const found = group.filter(
       (s) =>
         (!unread || !seen.has(s.key)) &&
         (!topic || categories(s).includes(topic)) &&
         terms.every((term) => textOf(s).includes(term)),
     );
-    if (order === "title") rows.sort((a, b) => titleOf(a, lang).localeCompare(titleOf(b, lang)));
-    if (order === "score") {
-      const groupOf = (s: Story) => (s.paper?.score == null ? 2 : s.paper.deep_read === false ? 1 : 0);
-      rows.sort((a, b) => groupOf(a) - groupOf(b) || (b.paper?.score ?? -1) - (a.paper?.score ?? -1));
-    }
-    return rows;
-  }, [group, query, unread, seen, order, lang, topic]);
+    if (order === "title") found.sort((a, b) => titleOf(a, lang).localeCompare(titleOf(b, lang)));
+    if (order === "score") found.sort(byScore);
+    if (!folds) return [found, found.length] as const;
+    const kept = found.filter((s) => !isBehind(s));
+    return [[...kept, ...found.filter(isBehind)], kept.length] as const;
+  }, [group, terms, unread, seen, order, lang, topic, folds]);
   const place = tab + topic + query + order + String(unread);
-  const at = Math.max(
-    0,
-    filtered.findIndex((s) => s.key === open),
-  );
-  const item = filtered[at];
+  const [others, setOthers] = useRemembered("daily.others", false);
+  /** A search or a source opens the others by itself. This is the one in which they were closed again. */
+  const [shut, setShut] = useState<string | null>(null);
+  const narrowed = terms.length > 0 || topic !== "";
+  const unfolded = narrowed ? shut !== place : others;
+  const listed = unfolded ? rows.length : front;
+  const found = rows.findIndex((s) => s.key === open);
+  /** What is being read may lie in the closed row, for example after a link. Then the steps go on in there. */
+  const behind = found >= front;
+  const reach = behind ? rows.length : listed;
+  const at = Math.max(0, found);
+  const item = at < reach ? rows[at] : undefined;
+  const graded = base.some(isRated);
+  /** One line stands before the first article: that they are not rated yet, or below papers that their ranks begin anew. */
+  const noted =
+    view === "papers" && (tab === "article" || order === "default")
+      ? rows.slice(0, front).find((s) => s.article !== undefined && !(graded && rows[0]?.paper === undefined))
+      : undefined;
   const adjust = (values: Record<string, string | null>) => {
     updateQuery({ ...values, open: item?.key ?? open });
   };
@@ -187,23 +299,75 @@ export function Daily({
   const setUnread = (v: boolean) => {
     adjust({ unread: v ? "1" : null });
   };
-  const { count, end } = useGrowing(filtered.length - at, place);
-  const { count: above, end: begin } = useGrowing(at, place);
-  const start = Math.max(0, at - above);
-  const shownCount = group.reduce((n, s) => (seen.has(s.key) ? n + 1 : n), 0);
+  const middle = Math.min(at, listed);
+  const { count, end } = useGrowing(listed - middle, place);
+  const { count: above, end: begin } = useGrowing(middle, place);
+  const start = Math.max(0, middle - above);
+  const stop = Math.min(listed, middle + count);
+  const inside = unfolded || !folds ? group : group.filter((s) => !isBehind(s));
+  const shownCount = inside.reduce((n, s) => (seen.has(s.key) ? n + 1 : n), 0);
   const activeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const node = activeRef.current;
     if (!node?.parentElement) return;
     const row = node.getBoundingClientRect();
     const list = node.parentElement.getBoundingClientRect();
-    if (row.top < list.top) node.parentElement.scrollTop += row.top - list.top;
+    // The row above the others stays at the top while one scrolls through them, with 6 px on either side.
+    const cover = behind ? node.parentElement.querySelector<HTMLElement>(".others") : null;
+    const lid = cover && cover !== node ? cover.offsetHeight + 12 : 0;
+    // Above the first one there may be a line of words.
+    if (at === 0) node.parentElement.scrollTop = 0;
+    else if (row.top < list.top + lid) node.parentElement.scrollTop += row.top - list.top - lid;
     else if (row.bottom > list.bottom) node.parentElement.scrollTop += row.bottom - list.bottom;
-  }, [item, hidden, at]);
+  }, [item, hidden, at, behind]);
   const step = (dir: number) => {
-    const next = filtered[at + dir];
+    const next = at + dir < reach ? rows[at + dir] : undefined;
     if (next) setOpen(next.key);
   };
+  const fold = (row: HTMLElement) => {
+    if (narrowed) setShut(unfolded ? place : null);
+    else setOthers(!others);
+    if (unfolded) return;
+    // They open below the edge of the list, so the list goes to them.
+    requestAnimationFrame(() => {
+      if (behind) activeRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+      else row.scrollIntoView({ block: "start", behavior: "smooth" });
+    });
+  };
+  const entry = (s: Story, index: number) => (
+    <Fragment key={s.key}>
+      {s === noted && (
+        <div className="remark" role={graded ? undefined : "status"}>
+          {graded
+            ? t("以下是文章，名次另外排。", "Articles from here on, with ranks of their own.")
+            : day.rated === undefined
+              ? t(
+                  "這一期的文章還沒評分，照發布時間排列。",
+                  "The articles of this issue are not rated yet. Newest first.",
+                )
+              : unrated === undefined
+                ? t("正在讀取文章評分。", "Loading the ratings of the articles.")
+                : t("文章評分讀不到，先照發布時間排列。", "The ratings could not be read. Newest first.")}
+          {!graded && unrated !== undefined && (
+            <button type="button" title={unrated} onClick={retry}>
+              {t("重試", "Retry")}
+            </button>
+          )}
+        </div>
+      )}
+      <Row
+        story={s}
+        lang={lang}
+        dated={s.date !== day.date || view !== "papers"}
+        current={s === item}
+        saved={shelves.saved.includes(s.key)}
+        seen={seen.has(s.key)}
+        index={index}
+        ref={s === item ? activeRef : null}
+        onOpen={setOpen}
+      />
+    </Fragment>
+  );
   const next = () => {
     step(1);
   };
@@ -258,9 +422,9 @@ export function Daily({
             <div className="pills">
               {(
                 [
-                  ["all", t("全部", "All"), base.length],
+                  ["all", t("全部", "All"), papers + articles],
                   ["paper", t("論文", "Papers"), papers],
-                  ["article", t("文章", "Articles"), base.length - papers],
+                  ["article", t("文章", "Articles"), articles],
                 ] as const
               ).map(([id, label, n]) => (
                 <button
@@ -281,7 +445,11 @@ export function Daily({
                 <input
                   type="search"
                   aria-label={t("篩選清單", "Filter list")}
-                  placeholder={t("篩選標題、作者、主題", "Filter title, author, topic")}
+                  placeholder={
+                    tab === "article"
+                      ? t("篩選標題、來源、評語", "Filter title or review")
+                      : t("篩選標題、作者、主題", "Filter title, author, topic")
+                  }
                   ref={fieldRef}
                   value={query}
                   onKeyDown={(e) => {
@@ -319,7 +487,7 @@ export function Daily({
                 {t("只看未讀", "Unread")}
               </label>
               <span>
-                {number(filtered.length)} / {number(group.length)}
+                {number(listed)} / {number(inside.length)}
                 {shownCount > 0 && (
                   <small>
                     {" "}
@@ -337,7 +505,7 @@ export function Daily({
                 >
                   <option value="default">{t("原始排序", "Default")}</option>
                   <option value="title">{t("標題", "Title")}</option>
-                  {base.some((s) => s.paper?.score != null) && <option value="score">{t("分數", "Score")}</option>}
+                  {base.some((s) => reviewOf(s)?.score != null) && <option value="score">{t("分數", "Score")}</option>}
                 </select>
               </label>
             </div>
@@ -345,45 +513,31 @@ export function Daily({
           <LoadState lang={lang} pending={pending} failed={failed} retry={retry} />
           <div className="story-list">
             {start > 0 && <div ref={begin} />}
-            {filtered.slice(start, at + count).map((s, offset) => {
-              const index = start + offset;
-              const p = s.paper;
-              return (
-                <button
-                  type="button"
-                  ref={index === at ? activeRef : null}
-                  key={s.key}
-                  aria-current={index === at ? "true" : undefined}
-                  onClick={() => {
-                    setOpen(s.key);
-                  }}
-                >
-                  <span className="mark">
-                    {p?.rank != null ? "#" + String(p.rank) : p?.place === undefined ? null : t("補讀", "Later")}
-                    {shelves.saved.includes(s.key) ? <Bookmark /> : seen.has(s.key) ? <CheckCircle /> : <i />}
-                  </span>
-                  <span>
-                    <strong>{titleOf(s, lang)}</strong>
-                    <em>
-                      {lang === "zh" && p?.title_zh != null
-                        ? s.title
-                        : (p?.authors.join(", ") ?? s.article?.published.replace("T", " ").slice(0, 16))}
-                    </em>
-                    <small>
-                      {p?.score != null && (
-                        <b>
-                          <progress max="100" value={p.score} /> {score(p.score)}{" "}
-                        </b>
-                      )}
-                      {p?.deep_read === false && <span>{stageOf(s, lang)} · </span>}
-                      {s.date !== day.date || view !== "papers" ? s.date + " · " : ""}
-                      {p && <span>arXiv · </span>}
-                      {categories(s).join(" · ")}
-                    </small>
-                  </span>
-                </button>
-              );
-            })}
+            {rows.slice(start, Math.min(stop, front)).map((s) => entry(s, 0))}
+            {rows.length > front && stop >= front && (
+              <button
+                type="button"
+                className="others"
+                aria-expanded={unfolded}
+                ref={behind && !unfolded ? activeRef : null}
+                aria-current={behind && !unfolded ? "true" : undefined}
+                onClick={(e) => {
+                  fold(e.currentTarget);
+                }}
+              >
+                <ChevronDown />
+                {rows.slice(front).some((s) => reviewOf(s)?.score != null)
+                  ? t(
+                      "其他 " + number(rows.length - front) + " 篇，分數較低",
+                      "Others with lower scores: " + number(rows.length - front),
+                    )
+                  : t(
+                      "其他 " + number(rows.length - front) + " 篇，沒有評分",
+                      "Others without a score: " + number(rows.length - front),
+                    )}
+              </button>
+            )}
+            {rows.slice(Math.max(start, front), stop).map((s, i) => entry(s, i))}
             <div ref={end} />
           </div>
         </aside>
@@ -405,12 +559,12 @@ export function Daily({
             </a>
           )}
           <span className="push">
-            {item ? number(at + 1) : 0} / {number(filtered.length)}
+            {item ? number(at + 1) : 0} / {number(reach)}
           </span>
           <button type="button" title={t("上一篇", "Previous")} disabled={at === 0} onClick={prev}>
             <ChevronLeft />
           </button>
-          <button type="button" title={t("下一篇", "Next")} disabled={at + 1 >= filtered.length} onClick={next}>
+          <button type="button" title={t("下一篇", "Next")} disabled={at + 1 >= reach} onClick={next}>
             <ChevronRight />
           </button>
         </div>
@@ -452,9 +606,11 @@ export function Reading({
   const t = say(lang);
   const p = s.paper;
   const a = s.article;
+  const r = reviewOf(s);
+  const rated = p !== undefined || isRated(s);
   const read = shelves.read.includes(s.key);
   const saved = shelves.saved.includes(s.key);
-  const titleZh = p?.title_zh;
+  const title = titleOf(s, lang);
   const notes = sample ? (lang === "zh" ? sample.zh : sample.deep) : lang === "en" ? p?.en : undefined;
   const axisLabel = (name: string) => axisName(name, lang);
   const [both, setBoth] = useState(false);
@@ -469,22 +625,26 @@ export function Reading({
   });
   const axes = sample
     ? sample.axes.map((axis, i) => ({ ...axis, score: sample.deep.scores[i], comment: notes?.comments[i] }))
-    : p?.axes;
+    : r?.axes;
   const hasComments = axes?.some((x, i) => (notes?.comments[i] ?? x.comment ?? "").trim() !== "") === true;
   return (
     <article className="reading">
       <div className="row faint">
+        {rated && (
+          <span className="tag">
+            {sample
+              ? t("單篇測試", "Test")
+              : r?.score != null
+                ? (r.rank != null ? "#" + String(r.rank) : p ? t("補讀", "Later") : t("未入選", "Not kept")) +
+                  " · " +
+                  score(r.score)
+                : r?.unrated_reason != null
+                  ? t("未評", "Unrated")
+                  : t("等 dot 打分", "Waiting for dot")}
+          </span>
+        )}
         {p && (
           <>
-            <span className="tag">
-              {sample
-                ? t("單篇測試", "Test")
-                : p.score != null && (p.rank != null || p.place !== undefined)
-                  ? (p.rank == null ? t("補讀", "Later") : "#" + String(p.rank)) + " · " + score(p.score)
-                  : p.unrated_reason != null
-                    ? t("未評", "Unrated")
-                    : t("等 dot 打分", "Waiting for dot")}
-            </span>
             <span className="arxiv">arXiv</span>
             <a href={s.url} target="_blank" rel="noreferrer">
               {p.id}
@@ -492,8 +652,8 @@ export function Reading({
             </a>
           </>
         )}
-        {a?.source} · {a?.published.replace("T", " ").slice(0, 16) ?? s.date}
-        {p?.score != null && <span>· {stageOf(s, lang)}</span>}
+        {a?.source} · {timeOf(s) ?? s.date}
+        {r?.score != null && <span>· {stageOf(s, lang)}</span>}
         {sample && (
           <span className="push">
             {sample.translator === "dot"
@@ -505,8 +665,8 @@ export function Reading({
           </span>
         )}
       </div>
-      <h2>{lang === "zh" ? (titleZh ?? s.title) : s.title}</h2>
-      {lang === "zh" && titleZh != null && <p>{s.title}</p>}
+      <h2>{title}</h2>
+      {title !== s.title && <p>{s.title}</p>}
       <div className="row links">
         <a href={s.url} className="primary" target="_blank" rel="noreferrer">
           {p ? t("開啟 arXiv", "Open arXiv") : t("開啟原文", "Read article")}
@@ -587,14 +747,19 @@ export function Reading({
           <Link2 />
         </button>
       </div>
-      {a && (s.summary ?? "").trim() === "" && (
+      {!rated && (s.summary ?? "").trim() === "" && (
         <p className="faint">
           {t("來源未提供摘要，可開啟原文閱讀。", "This feed did not include a summary. Open the article to read it.")}
         </p>
       )}
-      {p?.unrated_reason != null && (
+      {a && r?.score != null && lang === "en" && (
+        <p className="faint" style={{ marginBottom: 12 }}>
+          The review of this article exists in Chinese only.
+        </p>
+      )}
+      {r?.unrated_reason != null && (
         <p>
-          {t("未評原因", "Unrated")} · {p.unrated_reason}
+          {t("未評原因", "Unrated")} · {r.unrated_reason}
         </p>
       )}
       {p?.place !== undefined && (
@@ -607,23 +772,23 @@ export function Reading({
           )}
         </p>
       )}
-      {p?.score != null && (p.rank != null || p.place !== undefined) && (
+      {r?.score != null && (
         <div className="row score-line">
           <span>
-            {p.deep_read === false ? t("初評加權分數", "Weighted initial score") : t("加權總分", "Weighted score")}
+            {r.deep_read === false ? t("初評加權分數", "Weighted initial score") : t("加權總分", "Weighted score")}
           </span>
-          <b>{score(p.score)}</b>
+          <b>{score(r.score)}</b>
           <span>/ 100</span>
-          {p.initial_rank != null &&
-            p.initial_score != null &&
-            (p.initial_rank !== p.rank || p.initial_score !== p.score) && (
+          {r.initial_rank != null &&
+            r.initial_score != null &&
+            (r.initial_rank !== r.rank || r.initial_score !== r.score) && (
               <span className="faint">
-                {period ? t("當日", "That day") : t("初評", "Initial")} #{p.initial_rank} · {score(p.initial_score)} →{" "}
+                {period ? t("當日", "That day") : t("初評", "Initial")} #{r.initial_rank} · {score(r.initial_score)} →{" "}
                 {period && t("本期 ", "this report ")}
-                {p.rank == null ? t("補讀", "later") : "#" + String(p.rank)}
+                {r.rank != null ? "#" + String(r.rank) : p ? t("補讀", "later") : t("未入選", "not kept")}
               </span>
             )}
-          {p.breakdown && p.breakdown.length > 0 && (
+          {r.breakdown && r.breakdown.length > 0 && (
             <button
               type="button"
               className="rim push"
@@ -651,6 +816,17 @@ export function Reading({
                 "The scores are new for this report. The review was written when the full text was read that day.",
               )}
         </p>
+      )}
+      {a && isBehind(s) && r?.score != null && (
+        <div className="verdict">
+          <strong>{t("未入選原因", "Why it was not kept")}</strong>
+          <p>{(a.note ?? "") || t("沒有說明", "No reason was given")}</p>
+          {r.deep_read === false && (
+            <p className="faint">
+              {t("只看過開頭和大綱，沒有讀完全文。", "Only its beginning and its outline were looked at.")}
+            </p>
+          )}
+        </div>
       )}
       {axes && axes.length > 0 && (
         <>
@@ -685,11 +861,11 @@ export function Reading({
         </>
       )}
       {reviewParts.map(([key, zh, en]) => {
-        const content = notes?.[key] ?? (key === "summary" ? s.summary : p?.[key]);
+        const content = notes?.[key] ?? r?.[key];
         return content != null && content !== "" ? (
           <section key={key}>
             <h3 className="row">
-              {a ? t("摘要", "Summary") : t(zh, en)}
+              {t(zh, en)}
               {key === "summary" && alternate && !a && (
                 <button
                   type="button"
@@ -712,7 +888,7 @@ export function Reading({
           </section>
         ) : null;
       })}
-      {p?.breakdown && p.breakdown.length > 0 && <Weights items={p.breakdown} lang={lang} />}
+      {r?.breakdown && r.breakdown.length > 0 && <Weights items={r.breakdown} lang={lang} />}
       {p && (
         <>
           <h3>{t("原始摘要", "Abstract")}</h3>
@@ -728,6 +904,40 @@ export function Reading({
           <h3>{t("主題", "Topics")}</h3>
           <p>{p.categories.join(" · ")}</p>
         </>
+      )}
+      {a && (s.summary ?? "").trim() !== "" && (
+        <section>
+          <h3>{rated ? t("來源摘要", "Summary by the source") : t("摘要", "Summary")}</h3>
+          <Paragraphs text={s.summary} />
+        </section>
+      )}
+      {a && rated && (
+        <div className="facts">
+          <div>
+            <h3>{t("來源", "Source")}</h3>
+            <p>{a.source}</p>
+          </div>
+          <div>
+            <h3>{t("發布時間", "Published")}</h3>
+            <p>{timeOf(s)}</p>
+          </div>
+          {a.chars != null && (
+            <div>
+              <h3>{t("原文長度", "Length")}</h3>
+              <p>
+                {number(a.chars)} {t("字", "characters")}
+              </p>
+            </div>
+          )}
+          <div>
+            <h3>{t("原文", "Original")}</h3>
+            <p>
+              <a href={s.url} target="_blank" rel="noreferrer">
+                {t("開啟原文", "Read article")} <ExternalLink />
+              </a>
+            </p>
+          </div>
+        </div>
       )}
     </article>
   );

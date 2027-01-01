@@ -12,7 +12,8 @@ function Evidence({ line }: { line: string }) {
 }
 
 const signals: Record<string, string> = {
-  model: "Eight review criteria",
+  八項評讀: "Eight review criteria",
+  六項評讀: "Six review criteria",
   topic: "Topics of interest",
   entity: "Followed authors and affiliations",
   release: "Code or model released",
@@ -31,7 +32,7 @@ export function Weights({ items, lang = "zh" }: { items: Signal[]; lang?: Lang }
       </div>
       {items.map((item) => (
         <div key={item.key}>
-          <span>{t(item.label, signals[item.key] ?? item.label)}</span>
+          <span>{t(item.label, signals[item.label] ?? signals[item.key] ?? item.label)}</span>
           <span>{score(item.score)}</span>
           <span>{score(item.weight)}%</span>
           <b title={String(item.points)}>{score(item.points)}</b>
@@ -43,7 +44,9 @@ export function Weights({ items, lang = "zh" }: { items: Signal[]; lang?: Lang }
                   </p>
                 ))
               : item.key === "model"
-                ? t("依八項評分加權", "Weighted across eight review criteria")
+                ? item.label === "六項評讀"
+                  ? t("依六項評分加權", "Weighted across six review criteria")
+                  : t("依八項評分加權", "Weighted across eight review criteria")
                 : t("未找到相關證據", "No evidence recorded")}
           </div>
         </div>

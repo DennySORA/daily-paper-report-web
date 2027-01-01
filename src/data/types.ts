@@ -20,6 +20,8 @@ export interface Day {
   articles: number;
   candidates: number;
   reviewed: number;
+  /** How many articles of the issue were kept. Missing as long as its articles have no ratings. */
+  rated?: number;
 }
 export interface Axis {
   label: string;
@@ -64,40 +66,51 @@ export interface Source {
   fetched: string | null;
   url: string | null;
 }
-export interface Paper {
+/** What a grading says, under the same names for a paper and for a web article. */
+export interface Review {
   title_zh?: string;
-  en?: Notes;
-  id: string;
-  version: number;
-  authors: string[];
-  affiliations?: string[];
-  affiliation_reason?: string | null;
-  deep_read?: boolean;
-  abstract: string;
-  categories: string[];
-  pdf_url: string;
-  html_url?: string | null;
   rank?: number | null;
-  /** Read after the ranking was closed. It has no rank, only the place that its score would take. */
-  place?: number;
-  /** A week or month never got its own grades for this paper. These come from the grades of the day. */
-  converted?: boolean;
   score?: number | null;
   initial_rank?: number | null;
   initial_score?: number | null;
+  /** False when only the abstract of a paper, or the beginning and the outline of an article, was graded. */
+  deep_read?: boolean;
   axes?: Axis[];
   breakdown?: Signal[];
   unrated_reason?: string | null;
   insight?: string;
   overview?: string;
   details?: string;
+  summary?: string;
 }
-export interface Article {
+export interface Paper extends Review {
+  en?: Notes;
+  id: string;
+  version: number;
+  authors: string[];
+  affiliations?: string[];
+  affiliation_reason?: string | null;
+  abstract: string;
+  categories: string[];
+  pdf_url: string;
+  html_url?: string | null;
+  /** Read after the ranking was closed. It has no rank, only the place that its score would take. */
+  place?: number;
+  /** A week or month never got its own grades for this paper. These come from the grades of the day. */
+  converted?: boolean;
+}
+/** Without ratings it has its source and its time only. */
+export interface Article extends Review {
   source: string;
   published: string;
+  /** Length of the original that was read. */
+  chars?: number;
+  /** One sentence, why it was not kept. */
+  note?: string;
 }
 interface Base {
   title: string;
+  /** Written by dot for a paper, and by its own site for an article. */
   summary?: string;
   url: string;
 }
@@ -118,6 +131,14 @@ export interface Story extends Base {
   article?: Article;
 }
 
+/** The grades and texts of an entry, whether it is a paper or an article. */
+export const reviewOf = (story: Story): Review | undefined => story.paper ?? story.article;
+/** Whether the ratings name this article, if only to say why it has none. */
+export const isRated = ({ article: a }: Story) => a !== undefined && (a.score != null || a.unrated_reason != null);
+/** An article that its ratings did not keep. It stands behind everything else. */
+export const isBehind = (story: Story) => isRated(story) && story.article?.rank == null;
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/u;
 const validUrl = (url: unknown) => typeof url === "string" && /^https?:\/\//iu.test(url);
 function strings(input: unknown) {
   return Array.isArray(input) && input.every((s: unknown) => typeof s === "string");
@@ -127,7 +148,7 @@ function validIndex(days: unknown): days is Day[] {
     Array.isArray(days) &&
     days.every(
       (day: Day) =>
-        /^\d{4}-\d{2}-\d{2}$/u.test(day.date) &&
+        DATE.test(day.date) &&
         ["deep", "abstract", "preview", "initial-preview", "deep-preview"].includes(day.mode) &&
         Number.isInteger(day.papers) &&
         Number.isInteger(day.articles) &&
@@ -153,7 +174,7 @@ function validProgress(rows: unknown): rows is Progress[] {
     Array.isArray(rows) &&
     rows.every(
       (d: Progress) =>
-        /^\d{4}-\d{2}-\d{2}$/u.test(d.date) &&
+        DATE.test(d.date) &&
         typeof d.frozen === "boolean" &&
         [d.collected === null ? 0 : d.collected, d.initial, d.deep, d.articles].every(
           (n) => Number.isSafeInteger(n) && n >= 0,
@@ -166,6 +187,12 @@ export function parseIndex(value: unknown) {
     if ("periods" in value && value.periods === true) for (const d of value.days) d.periods = true;
     const progress = "progress" in value ? value.progress : [];
     if (!validProgress(progress)) throw new Error("日報進度格式不完整");
+    // Ratings only add to an issue, so a broken entry leaves its day without them and the list as it is.
+    const rated = new Map<string, unknown>(Object.entries("rated" in value ? (value.rated ?? {}) : {}));
+    for (const d of value.days) {
+      const kept = rated.get(d.date);
+      if (typeof kept === "number" && Number.isSafeInteger(kept) && kept >= 0) d.rated = kept;
+    }
     const recent = (a: { date: string }, b: { date: string }) => b.date.localeCompare(a.date);
     return { days: value.days.sort(recent), progress: progress.sort(recent) };
   }
@@ -182,7 +209,7 @@ const validFacts = (p: Base & Paper) =>
   validUrl(p.pdf_url) &&
   (p.html_url == null || validUrl(p.html_url)) &&
   (p.breakdown === undefined || signals(p.breakdown));
-const validReview = (p: Base & Paper) =>
+const validReview = (p: Review) =>
   Array.isArray(p.axes) &&
   p.axes.length > 0 &&
   p.axes.every((a) => typeof a.comment === "string" && Number.isFinite(a.score)) &&
@@ -240,15 +267,96 @@ export function parseDay(data: unknown, day: Day): Story[] {
       key: date + "~" + paper.id,
       paper,
     })),
-    ...data.articles.map((article) => ({
-      ...article,
+    ...data.articles.map(({ source, published, ...entry }) => ({
+      ...entry,
       date,
       mode,
       sources: data.sources,
-      key: date + "~" + article.url,
-      article,
+      key: date + "~" + entry.url,
+      article: { source, published },
     })),
   ];
+}
+
+/** An article in the ratings of its issue. A rank stands for kept, a reason for not graded at all. */
+interface Rating extends Omit<Review, "initial_rank" | "initial_score" | "deep_read" | "unrated_reason"> {
+  url: string;
+  first_rank?: number;
+  first_score?: number;
+  chars?: number;
+  note?: string;
+  reason?: string;
+}
+interface Ratings {
+  articles: Rating[];
+  others: Rating[];
+}
+/** All of these come with an article that was read in full, and none with any other. */
+const READING = [
+  "first_rank",
+  "first_score",
+  "chars",
+  "axes",
+  "breakdown",
+  "insight",
+  "overview",
+  "details",
+  "summary",
+] as const;
+const unread = (a: Rating) => READING.every((key) => a[key] == null);
+const validReading = (a: Rating) =>
+  validReview(a) &&
+  a.axes?.every((x) => typeof x.label === "string" && Number.isFinite(x.weight)) === true &&
+  signals(a.breakdown) &&
+  Number.isSafeInteger(a.first_rank) &&
+  Number.isFinite(a.first_score) &&
+  Number.isSafeInteger(a.chars);
+const validGrade = (a: Rating) =>
+  typeof a.title_zh === "string" && a.title_zh.trim() !== "" && Number.isFinite(a.score);
+function validRatings(data: unknown, day: Day): data is Ratings {
+  return (
+    data !== null &&
+    typeof data === "object" &&
+    "date" in data &&
+    data.date === day.date &&
+    "reviewer" in data &&
+    data.reviewer === "dot" &&
+    "articles" in data &&
+    Array.isArray(data.articles) &&
+    data.articles.length === day.rated &&
+    data.articles.every((a: Rating, i) => a.rank === i + 1 && validGrade(a) && validReading(a)) &&
+    "others" in data &&
+    Array.isArray(data.others) &&
+    data.others.every(
+      (a: Rating) =>
+        a.rank == null &&
+        (typeof a.reason === "string"
+          ? a.score == null && unread(a) && (a.title_zh == null || typeof a.title_zh === "string")
+          : validGrade(a) && typeof a.note === "string" && (unread(a) || validReading(a))),
+    )
+  );
+}
+/** Gives the articles of an issue their ratings: the kept ones first, then the others by score, then what has no grade. */
+export function rateDay(stories: Story[], data: unknown, day: Day): Story[] {
+  if (!validRatings(data, day)) throw new Error(day.date + " 的文章評分欄位或篇數與清單不符");
+  const left = new Map(stories.filter((s) => s.article).map((s) => [s.url, s]));
+  const others = data.others.toSorted((a, b) => (b.score ?? -1) - (a.score ?? -1));
+  const rated = [...data.articles, ...others].map(({ url, first_rank, first_score, reason, ...review }) => {
+    const story = left.get(url);
+    if (!story?.article || !left.delete(url)) throw new Error(day.date + " 的文章評分有日報沒有的網址");
+    const article: Article = {
+      source: story.article.source,
+      published: story.article.published,
+      ...review,
+      initial_rank: first_rank ?? null,
+      initial_score: first_score ?? null,
+      deep_read: review.axes != null,
+      unrated_reason: reason ?? null,
+    };
+    return { ...story, article };
+  });
+  if (left.size > 0) throw new Error(day.date + " 的文章評分少了日報裡的文章");
+  return [...stories.filter((s) => s.paper), ...rated];
 }
 
 export const number = (n: number) => n.toLocaleString("zh-TW");
@@ -262,13 +370,14 @@ export const label = {
   "deep-preview": "dot 深讀翻譯中",
 };
 export function paperStage(story: Story) {
-  const p = story.paper;
-  if (!p) return story.date;
-  if (p.unrated_reason != null) return "未評";
-  if (p.place !== undefined) return "補讀 · 不列入名次";
-  if (p.deep_read === false) return "未讀全文 · 初評";
-  if (p.deep_read && p.rank != null && p.rank > 100) return "全文已評";
-  return label[story.mode];
+  const a = story.article;
+  const r = reviewOf(story);
+  if (!r || (a && !isRated(story))) return story.date;
+  if (r.unrated_reason != null) return "未評";
+  if (story.paper?.place !== undefined) return "補讀 · 不列入名次";
+  if (r.deep_read === false) return "未讀全文 · 初評";
+  if (a ? a.rank == null : r.deep_read === true && r.rank != null && r.rank > 100) return "全文已評";
+  return label[a ? "deep" : story.mode];
 }
 export const collectionLabel = (d: Day) => (d.progress?.frozen_at != null ? "收集已凍結" : "收集核對中");
 export const collectionStatus = (d: Day) =>
@@ -286,30 +395,33 @@ export function textOf(s: Story) {
   const previous = textCache.get(s);
   if (previous !== undefined) return previous;
   const p = s.paper;
+  const r = reviewOf(s);
   const result = [
     s.title,
-    p?.title_zh,
+    r?.title_zh,
     s.summary,
     s.date,
     s.article?.source,
+    s.article?.note,
+    s.article?.summary,
     p?.authors.join(" "),
     p?.affiliations?.join(" "),
     p?.abstract,
     p?.categories.join(" "),
     p?.id,
     s.url,
-    p?.unrated_reason,
+    r?.unrated_reason,
     p?.affiliation_reason,
-    p?.breakdown?.flatMap((s) => s.evidence).join(" "),
-    p?.insight,
-    p?.overview,
+    r?.breakdown?.flatMap((s) => s.evidence).join(" "),
+    r?.insight,
+    r?.overview,
     p?.en?.insight,
     p?.en?.overview,
     p?.en?.details,
     p?.en?.summary,
     p?.en?.comments.join(" "),
-    p?.details,
-    p?.axes?.map((a) => a.comment).join(" "),
+    r?.details,
+    r?.axes?.map((a) => a.comment).join(" "),
   ]
     .join(" ")
     .toLowerCase();

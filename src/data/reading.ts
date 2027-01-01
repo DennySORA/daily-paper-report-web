@@ -1,4 +1,4 @@
-import { type Story, paperStage, linkTo } from "./types";
+import { type Story, paperStage, linkTo, reviewOf } from "./types";
 import { copyAndTell } from "../ui/clipboard";
 export type Lang = "zh" | "en";
 export const say = (lang: Lang) => (zh: string, en: string) => (lang === "en" ? en : zh);
@@ -11,26 +11,33 @@ const axisNames: Record<string, string> = {
   可重現性: "Reproducibility",
   實作效益: "Practical impact",
   表達品質: "Clarity",
+  新資訊: "New information",
+  第一手證據: "First-hand evidence",
+  實用: "Usefulness",
+  深度: "Depth",
+  可信: "Credibility",
+  清楚: "Clarity",
 };
 export function axisName(label: string, lang: Lang) {
   return lang === "zh" ? label : (axisNames[label] ?? label);
 }
 export function titleOf(s: Story, lang: Lang) {
-  return lang === "zh" ? (s.paper?.title_zh ?? s.title) : s.title;
+  return lang === "zh" ? (reviewOf(s)?.title_zh ?? s.title) : s.title;
 }
+const stageNames: Record<string, string> = {
+  未評: "Unrated",
+  "補讀 · 不列入名次": "Read later · Unranked",
+  "未讀全文 · 初評": "Full text unread · Initial score",
+  全文已評: "Reviewed",
+  全文精選: "Full review",
+  摘要初選: "Abstract review",
+  "等 dot 打分": "Waiting for dot",
+  "dot 初評已凍結": "Screened",
+  "dot 深讀翻譯中": "Translating",
+};
 export function stageOf(s: Story, lang: Lang) {
-  if (lang === "zh") return paperStage(s);
-  if (s.paper?.unrated_reason != null) return "Unrated";
-  if (s.paper?.place !== undefined) return "Read later · Unranked";
-  if (s.paper?.deep_read === false) return "Full text unread · Initial score";
-  if (s.paper?.deep_read && (s.paper.rank ?? 0) > 100) return "Reviewed";
-  return {
-    deep: "Full review",
-    abstract: "Abstract review",
-    preview: "Waiting for dot",
-    "initial-preview": "Screened",
-    "deep-preview": "Translating",
-  }[s.mode];
+  const stage = paperStage(s);
+  return lang === "zh" ? stage : (stageNames[stage] ?? stage);
 }
 export function copyLink(s: Story, lang: Lang) {
   copyAndTell(new URL("#" + linkTo(s), location.href).href, say(lang)("已複製日報連結", "Daily link copied"));
