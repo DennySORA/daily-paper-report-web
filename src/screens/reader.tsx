@@ -175,9 +175,9 @@ export function Facts({ story, shelves, open, href }: ItemProps & { open: boolea
             <div className="flex flex-wrap items-center justify-evenly gap-3">
               <Gauge label="加權分數" value={p.score / 100} text={score(p.score)} />
               <div className="grid gap-1 text-data">
-                <span className="text-fg-secondary">當日排名</span>
+                <span className="text-fg-secondary">{p.place === undefined ? "當日排名" : "補讀，照分數會是"}</span>
                 <div className="flex items-center gap-1.5 font-semibold">
-                  <span className="machine text-metric">#{p.rank}</span>
+                  <span className="machine text-metric">#{p.rank ?? p.place}</span>
                   <RankChange paper={p} />
                 </div>
                 {story.mode.startsWith("deep") && p.initial_rank != null && (
@@ -269,6 +269,7 @@ export function Reader({ story }: { story: Story }) {
           <div className="flex flex-wrap items-center gap-2 text-data text-fg-secondary">
             <time>{story.date}</time>
             {p?.rank != null && <Badge tone="info">第 {p.rank} 名</Badge>}
+            {p?.place !== undefined && <Badge tone="warning">排名確定後才讀完</Badge>}
             <span>{story.article?.source ?? p?.categories.join(" · ")}</span>
           </div>
           <h2 className="m-0 text-title font-semibold">{story.title}</h2>

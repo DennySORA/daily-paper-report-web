@@ -359,7 +359,7 @@ export function Daily({
                   }}
                 >
                   <span className="mark">
-                    {p?.rank != null ? "#" + String(p.rank) : null}
+                    {p?.rank != null ? "#" + String(p.rank) : p?.place === undefined ? null : t("補讀", "Later")}
                     {shelves.saved.includes(s.key) ? <Bookmark /> : seen.has(s.key) ? <CheckCircle /> : <i />}
                   </span>
                   <span>
@@ -479,8 +479,8 @@ export function Reading({
             <span className="tag">
               {sample
                 ? t("單篇測試", "Test")
-                : p.rank != null && p.score != null
-                  ? "#" + String(p.rank) + " · " + score(p.score)
+                : p.score != null && (p.rank != null || p.place !== undefined)
+                  ? (p.rank == null ? t("補讀", "Later") : "#" + String(p.rank)) + " · " + score(p.score)
                   : p.unrated_reason != null
                     ? t("未評", "Unrated")
                     : t("等 dot 打分", "Waiting for dot")}
@@ -597,7 +597,17 @@ export function Reading({
           {t("未評原因", "Unrated")} · {p.unrated_reason}
         </p>
       )}
-      {p?.score != null && p.rank != null && (
+      {p?.place !== undefined && (
+        <p className="faint" style={{ marginBottom: 12 }}>
+          {t(
+            "這篇在排名確定之後才讀完。照分數會是第 " + String(p.place) + " 名，已確定的名次不再更動。",
+            "The full text was read after the ranking was closed. Its score would take place " +
+              String(p.place) +
+              ". The ranking itself stays as it is.",
+          )}
+        </p>
+      )}
+      {p?.score != null && (p.rank != null || p.place !== undefined) && (
         <div className="row score-line">
           <span>
             {p.deep_read === false ? t("初評加權分數", "Weighted initial score") : t("加權總分", "Weighted score")}
@@ -609,7 +619,8 @@ export function Reading({
             (p.initial_rank !== p.rank || p.initial_score !== p.score) && (
               <span className="faint">
                 {period ? t("當日", "That day") : t("初評", "Initial")} #{p.initial_rank} · {score(p.initial_score)} →{" "}
-                {period && t("本期 ", "this report ")}#{p.rank}
+                {period && t("本期 ", "this report ")}
+                {p.rank == null ? t("補讀", "later") : "#" + String(p.rank)}
               </span>
             )}
           {p.breakdown && p.breakdown.length > 0 && (

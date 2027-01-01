@@ -78,6 +78,8 @@ export interface Paper {
   pdf_url: string;
   html_url?: string | null;
   rank?: number | null;
+  /** Read after the ranking was closed. It has no rank, only the place that its score would take. */
+  place?: number;
   score?: number | null;
   initial_rank?: number | null;
   initial_score?: number | null;
@@ -102,6 +104,7 @@ export interface Digest {
   date: string;
   mode: Mode;
   papers: (Base & Paper)[];
+  late?: (Base & Paper)[];
   articles: (Base & Article)[];
 }
 export interface Story extends Base {
@@ -166,6 +169,24 @@ export function parseIndex(value: unknown) {
   }
   throw new Error("日報清單格式不完整");
 }
+const validFacts = (p: Base & Paper) =>
+  typeof p.id === "string" &&
+  typeof p.title === "string" &&
+  typeof p.abstract === "string" &&
+  strings(p.authors) &&
+  strings(p.categories) &&
+  (p.affiliations === undefined || strings(p.affiliations)) &&
+  validUrl(p.url) &&
+  validUrl(p.pdf_url) &&
+  (p.html_url == null || validUrl(p.html_url)) &&
+  (p.breakdown === undefined || signals(p.breakdown));
+const validReview = (p: Base & Paper) =>
+  Array.isArray(p.axes) &&
+  p.axes.length > 0 &&
+  p.axes.every((a) => typeof a.comment === "string" && Number.isFinite(a.score)) &&
+  [p.insight, p.overview, p.details, p.summary].every((s) => typeof s === "string" && s.trim() !== "");
+const validLate = (p: Base & Paper) =>
+  validFacts(p) && validReview(p) && p.rank == null && Number.isFinite(p.score) && Number.isSafeInteger(p.place);
 function validDigest(data: unknown, day: Day): data is Digest {
   return (
     data !== null &&
@@ -183,23 +204,9 @@ function validDigest(data: unknown, day: Day): data is Digest {
     data.articles.length === day.articles &&
     data.papers.every(
       (p: Digest["papers"][number]) =>
-        typeof p.id === "string" &&
-        typeof p.title === "string" &&
-        typeof p.abstract === "string" &&
-        strings(p.authors) &&
-        strings(p.categories) &&
-        (p.affiliations === undefined || strings(p.affiliations)) &&
-        validUrl(p.url) &&
-        validUrl(p.pdf_url) &&
-        (p.html_url == null || validUrl(p.html_url)) &&
-        (p.breakdown === undefined || signals(p.breakdown)) &&
+        validFacts(p) &&
         (day.mode !== "preview" && Number.isFinite(p.rank) && Number.isFinite(p.score)
-          ? day.mode !== "deep" ||
-            (day.progress?.calendar === true && (p.rank ?? 0) > 100) ||
-            (Array.isArray(p.axes) &&
-              p.axes.length > 0 &&
-              p.axes.every((a) => typeof a.comment === "string" && Number.isFinite(a.score)) &&
-              [p.insight, p.overview, p.details, p.summary].every((s) => typeof s === "string" && s.trim() !== ""))
+          ? day.mode !== "deep" || (day.progress?.calendar === true && (p.rank ?? 0) > 100) || validReview(p)
           : p.rank == null &&
             p.score == null &&
             p.initial_rank == null &&
@@ -209,6 +216,7 @@ function validDigest(data: unknown, day: Day): data is Digest {
             (p.axes?.length ?? 0) === 0 &&
             (typeof p.unrated_reason === "string" || day.mode === "preview" || day.mode === "initial-preview")),
     ) &&
+    (!("late" in data) || (Array.isArray(data.late) && data.late.every(validLate))) &&
     data.articles.every(
       (a: Digest["articles"][number]) =>
         typeof a.title === "string" &&
@@ -222,7 +230,14 @@ export function parseDay(data: unknown, day: Day): Story[] {
   if (!validDigest(data, day)) throw new Error(day.date + " 的篇數或導讀欄位與清單不符");
   const { date, mode } = data;
   return [
-    ...data.papers.map((paper) => ({ ...paper, date, mode, sources: data.sources, key: date + "~" + paper.id, paper })),
+    ...[...data.papers, ...(data.late ?? [])].map((paper) => ({
+      ...paper,
+      date,
+      mode,
+      sources: data.sources,
+      key: date + "~" + paper.id,
+      paper,
+    })),
     ...data.articles.map((article) => ({
       ...article,
       date,
@@ -248,6 +263,7 @@ export function paperStage(story: Story) {
   const p = story.paper;
   if (!p) return story.date;
   if (p.unrated_reason != null) return "未評";
+  if (p.place !== undefined) return "補讀 · 不列入名次";
   if (p.deep_read === false) return "未讀全文 · 初評";
   if (p.deep_read && p.rank != null && p.rank > 100) return "全文已評";
   return label[story.mode];

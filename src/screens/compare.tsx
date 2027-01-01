@@ -116,9 +116,10 @@ export function Compare({
                   <th key={s.key} scope="col">
                     <div className="row faint">
                       {s.date} · {stageOf(s, lang)}
-                      {s.paper?.score != null && s.paper.rank != null && (
+                      {s.paper?.score != null && (s.paper.rank != null || s.paper.place !== undefined) && (
                         <b className="push">
-                          #{s.paper.rank} · {score(s.paper.score)}
+                          {s.paper.rank == null ? "" : "#" + String(s.paper.rank) + " · "}
+                          {score(s.paper.score)}
                         </b>
                       )}
                     </div>
