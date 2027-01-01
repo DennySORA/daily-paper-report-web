@@ -80,6 +80,8 @@ export interface Paper {
   rank?: number | null;
   /** Read after the ranking was closed. It has no rank, only the place that its score would take. */
   place?: number;
+  /** A week or month never got its own grades for this paper. These come from the grades of the day. */
+  converted?: boolean;
   score?: number | null;
   initial_rank?: number | null;
   initial_score?: number | null;

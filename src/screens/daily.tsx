@@ -641,10 +641,15 @@ export function Reading({
       )}
       {period && (
         <p className="faint" style={{ marginBottom: 12 }}>
-          {t(
-            "分數是這一期重新打的，評語和心得是當天讀完全文時寫的。",
-            "The scores are new for this report. The review was written when the full text was read that day.",
-          )}
+          {p?.converted === true
+            ? t(
+                "這篇沒有收到這一期的重評，分數由當天的分數換算，算法取自同期其他論文。評語和心得是當天讀完全文時寫的。",
+                "No new scores arrived for this paper. They are converted from those of the day, in the way the other papers of this report moved. The review was written when the full text was read that day.",
+              )
+            : t(
+                "分數是這一期重新打的，評語和心得是當天讀完全文時寫的。",
+                "The scores are new for this report. The review was written when the full text was read that day.",
+              )}
         </p>
       )}
       {axes && axes.length > 0 && (
