@@ -36,7 +36,7 @@
 }
 [data-dpr-calendar] > header,
 [data-dpr-calendar] > footer,
-[data-dpr-months] header {
+[data-dpr-month] > section > header {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -185,12 +185,7 @@
   font-weight: 600;
   color: var(--dc-fg);
 }
-[data-dpr-months] {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 540px), 1fr));
-  gap: 8px;
-}
-[data-dpr-months] > section,
+[data-dpr-month] > :is(section, aside),
 [data-dpr-period] > section {
   display: flex;
   flex-direction: column;
@@ -201,7 +196,7 @@
   border: 1px solid #344760;
   min-width: 0;
 }
-[data-dpr-months] em {
+[data-dpr-month] em {
   font-style: normal;
   color: #efc066;
 }
@@ -314,16 +309,6 @@
   font-size: 12px;
 }
 
-[data-dpr-months]:has(> section:only-child) {
-  grid-template-columns: minmax(0, 1fr);
-}
-[data-dpr-months] > section:only-child [data-dpr-leads] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-[data-dpr-months]:not([data-progress="true"]) > section:only-child [data-dpr-grid] > div > :is(a, span) {
-  height: 66px;
-}
-
 nav [data-dpr-calendar] {
   flex: none;
   margin-inline: 0;
@@ -359,16 +344,9 @@ main > :is([data-dpr-archive], [data-dpr-period]) {
   color: var(--dc-focus);
   border-bottom: 1px solid var(--dc-line);
 }
-[data-dpr-months][data-progress="true"] {
-  grid-template-columns: minmax(0, 1fr);
-}
-[data-dpr-months][data-progress="true"] [data-dpr-grid] {
-  gap: 6px;
-}
-[data-dpr-months][data-progress="true"] [data-dpr-grid] > div > :is(a, span) {
-  height: clamp(116px, calc((100dvh - 345px) / 5), 155px);
+[data-progress="true"] [data-dpr-month] [data-dpr-grid] > div > :is(a, span) {
   align-items: stretch;
-  padding: 8px 13px;
+  padding: var(--day-pad);
   justify-content: flex-start;
   gap: 2px;
   border-radius: 8px;
@@ -385,53 +363,335 @@ main > :is([data-dpr-archive], [data-dpr-period]) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 13px;
+  font-size: var(--day-text);
+  line-height: var(--day-line);
   color: var(--dc-muted);
+  white-space: nowrap;
 }
 [data-progress="true"] [data-dpr-grid] a > span {
-  font-size: 17px;
+  font-size: var(--day-number);
   font-weight: 600;
   color: var(--dc-fg);
   margin-bottom: 2px;
 }
 [data-progress="true"] [data-dpr-grid] a > span small {
+  font-size: var(--day-text);
   color: var(--dc-status);
   font-weight: 500;
 }
 [data-progress="true"] [data-dpr-grid] b {
-  font-size: 14px;
+  font-size: calc(var(--day-text) + 1px);
   font-weight: 500;
   color: var(--dc-fg);
 }
-.archive-detail,
-.archive-totals {
+[data-dpr-totals] {
   display: flex;
   gap: 12px;
   align-items: center;
 }
-.archive-totals b {
+[data-dpr-totals] b {
   margin-right: 10px;
   color: var(--dc-fg);
   font-size: 16px;
 }
-.archive-detail,
+[data-dpr-totals] b:last-child {
+  margin-right: 0;
+}
 .archive-note {
   background: var(--box);
   padding: 10px 14px;
   border-radius: 6px;
   font-size: 14px;
-}
-.archive-note {
   margin-top: 6px;
   color: var(--blue);
 }
-.archive-detail {
-  background: var(--dc-soft);
-  gap: 22px;
+
+/* One month fills the window: its calendar, and beside it the chosen day and the first papers. */
+[data-dpr-archive] {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 8px;
 }
-.archive-detail time {
+[data-dpr-archive] > :is(header, [data-dpr-tabs]) {
+  flex: none;
+}
+[data-dpr-archive] > [role="tabpanel"] {
+  flex: 1 0 auto;
+  display: grid;
+}
+[data-dpr-month] {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(340px, 27%, 540px);
+  gap: 8px;
+}
+[data-dpr-month] [data-dpr-grid] {
+  flex: 1;
+  min-height: 0;
+  gap: 6px;
+  grid-auto-rows: minmax(84px, 1fr);
+  grid-template-rows: auto;
+}
+/* A day takes the height of its week. What it says gets smaller when six weeks share a low window. */
+[data-dpr-month] [data-dpr-grid] > div {
+  container: day / size;
+}
+[data-dpr-month] [data-dpr-grid] > div > :is(a, span) {
+  --day-pad: 8px 10px;
+  --day-text: 13px;
+  --day-line: 1.5;
+  --day-number: 17px;
+  height: 100%;
+}
+[data-progress="true"] [data-dpr-month] [data-dpr-grid] > div > span {
+  border-color: rgb(38 52 73 / 0.5);
+  font-size: var(--day-number);
+  font-weight: 600;
+  text-align: left;
+  color: #55657c;
+}
+@container day (max-height: 111px) {
+  [data-dpr-month] [data-dpr-grid] > div > :is(a, span) {
+    --day-pad: 6px 10px;
+    --day-line: 1.35;
+  }
+}
+@container day (max-height: 96px) {
+  [data-dpr-month] [data-dpr-grid] > div > :is(a, span) {
+    --day-pad: 4px 10px;
+    --day-text: 12px;
+    --day-line: 1.25;
+    --day-number: 15px;
+  }
+}
+@container day (min-height: 125px) {
+  [data-dpr-month] [data-dpr-grid] > div > :is(a, span) {
+    --day-line: 1.75;
+  }
+}
+@container day (min-height: 140px) and (min-width: 160px) {
+  [data-dpr-month] [data-dpr-grid] > div > :is(a, span) {
+    --day-pad: 11px 14px;
+    --day-text: 14px;
+    --day-number: 20px;
+  }
+}
+@container day (min-height: 185px) and (min-width: 220px) {
+  [data-dpr-month] [data-dpr-grid] > div > :is(a, span) {
+    --day-pad: 15px 18px;
+    --day-text: 16px;
+    --day-number: 25px;
+  }
+}
+
+/* The ends of what scrolls fade while there is more behind them. Without room to scroll nothing fades. */
+@property --fade-from {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-to {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes archive-fade {
+  0% {
+    --fade-from: 0px;
+    --fade-to: 36px;
+  }
+  10%,
+  90% {
+    --fade-from: 36px;
+    --fade-to: 36px;
+  }
+  100% {
+    --fade-from: 36px;
+    --fade-to: 0px;
+  }
+}
+[data-dpr-tabs],
+[data-dpr-month] aside [data-dpr-leads] {
+  animation: archive-fade linear both;
+}
+
+[data-dpr-tabs] {
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--fade-to)), transparent);
+  animation-timeline: scroll(self inline);
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 4px 10px 0;
+}
+[data-dpr-tabs] > div {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+[data-dpr-tabs] > div + div {
+  border-left: 1px solid var(--dc-line);
+  padding-left: 10px;
+}
+/* The year stays at the left while its months pass behind it. */
+[data-dpr-tabs] > div > span {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  padding: 0 14px 0 4px;
+  background: linear-gradient(to right, var(--bg) calc(100% - 7px), transparent);
+  font-size: 12px;
+  white-space: nowrap;
+}
+[data-dpr-tabs] button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 6px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+[data-dpr-tabs] button:hover {
+  background: var(--dc-soft);
   color: var(--dc-fg);
 }
-.archive-detail strong {
+[data-dpr-tabs] button[aria-selected="true"] {
+  color: var(--dc-fg);
+  font-weight: 600;
+}
+[data-dpr-tabs] button:focus-visible {
+  outline-offset: -2px;
+}
+[data-dpr-tabs] i {
+  position: absolute;
+  inset: 0;
+  background: var(--dc-active);
+  border: 1px solid #7c99b7;
+}
+[data-dpr-tabs] button > :is(span, small) {
+  position: relative;
+}
+/* The bold text keeps its room in every tab, so nothing shifts. */
+[data-dpr-tabs] button > span {
+  display: inline-grid;
+}
+[data-dpr-tabs] button > span::after {
+  content: attr(data-label);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  font-weight: 600;
+}
+[data-dpr-tabs] small {
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 9px;
+  background: var(--dc-soft);
+  color: var(--dc-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: center;
+}
+[data-dpr-tabs] [aria-selected="true"] small {
+  background: #0c1118;
   color: var(--dc-focus);
+}
+
+/* The calendar alone gives the height. A long list scrolls beside it. */
+[data-dpr-month] aside {
+  contain: size;
+}
+[data-dpr-month] aside h2 {
+  font-size: 14px;
+}
+[data-dpr-month] aside [data-dpr-leads] {
+  mask-image: linear-gradient(transparent, #000 var(--fade-from), #000 calc(100% - var(--fade-to)), transparent);
+  animation-timeline: scroll(self block);
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #40546b transparent;
+  align-content: start;
+  gap: 2px;
+  margin-inline: -8px;
+  border-top: 0;
+  padding-top: 0;
+}
+[data-dpr-month] aside [data-dpr-leads] a {
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: start;
+}
+[data-dpr-month] aside [data-dpr-leads] a[aria-current="date"] {
+  background: var(--dc-soft);
+}
+[data-dpr-month] aside [data-dpr-leads] span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  color: #c7d6e8;
+}
+[data-dpr-detail] {
+  flex: none;
+  display: grid;
+  grid-template-columns: max-content 1fr auto;
+  align-items: baseline;
+  gap: 10px 12px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--dc-soft);
+}
+[data-dpr-detail] time {
+  color: var(--dc-fg);
+  font-size: 15px;
+  font-weight: 600;
+}
+[data-dpr-detail] strong {
+  color: var(--dc-focus);
+  font-weight: 600;
+}
+[data-dpr-detail] > span {
+  font-size: 12px;
+}
+[data-dpr-detail] dl {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+[data-dpr-detail] dt {
+  font-size: 12px;
+}
+[data-dpr-detail] dd {
+  color: var(--dc-fg);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+[data-dpr-none] {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px 10%;
+  text-align: center;
+  word-break: keep-all;
+}
+[data-dpr-none] svg {
+  color: var(--dc-focus);
+}
+[data-dpr-none] strong {
+  color: var(--dc-fg);
+  font-size: 15px;
+  font-weight: 600;
 }

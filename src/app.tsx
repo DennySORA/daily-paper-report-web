@@ -42,7 +42,10 @@ const menu = [
   ["sources", "來源狀態", "Sources", Activity],
 ] as const;
 export function App() {
-  const [, section = "", date] = usePath().split("/");
+  const [, section = "", place] = usePath().split("/");
+  // The archive opens at a month, or at a day as every other page.
+  const month = section === "archive" && /^\d{4}-\d{2}$/u.test(place ?? "") ? place : undefined;
+  const date = month === undefined ? place : undefined;
   const [lang, setLang] = useRemembered<"zh" | "en">("daily.language", "zh");
   const [rail, setRail] = useRemembered("daily.rail", false);
   const [help, setHelp] = useState(false);
@@ -134,10 +137,10 @@ export function App() {
     document.documentElement.lang = en ? "en" : "zh-Hant";
     document.title =
       (section === "compare" ? (en ? "Compare papers" : "並排比較") : name[en ? 2 : 1]) +
-      (calendarDate ? " · " + calendarDate : "") +
+      (calendarDate ? " · " + (month ?? calendarDate) : "") +
       " | " +
       (en ? "Paper Daily" : "論文日報");
-  }, [en, name, calendarDate, section]);
+  }, [en, name, calendarDate, month, section]);
   const currentDate = day
     ? new Date(day + "T12:00:00").toLocaleDateString(en ? "en-US" : "zh-TW", { weekday: en ? "short" : "narrow" })
     : "";
@@ -287,7 +290,7 @@ export function App() {
                             )}
                 </p>
               )}
-              <Archive days={days} progress={progress} date={calendarDate} lang={lang} />
+              <Archive days={days} progress={progress} date={calendarDate} month={month} lang={lang} />
             </>
           ) : !current ? (
             <div className="box empty">
